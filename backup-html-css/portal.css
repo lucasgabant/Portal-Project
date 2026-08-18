@@ -1,0 +1,82 @@
+:root {
+    --primary-blue: #1A3B68;
+    --accent-teal: #3BE3D0;
+    --bg-light: #E2E4E6;
+    --text-dark: #1D2124;
+    --pure-white: #FFFFFF;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif;
+}
+
+body {
+    background-color: var(--bg-light);
+    color: var(--text-dark);
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* TELA DE LOGIN */
+
+.login-container {
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--primary-blue);
+}
+
+.login-card {
+    background: var(--pure-white);
+    padding: 40px;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 430px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+}
+
+.login-header {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+.login-logo {
+    height: 100px;
+    margin-bottom: 10px;
+}
+
+.input-group {
+    margin-bottom: 20px;
+}
+
+.imput-group label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+}
+
+.imput-group input, .imput-group select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    margin-bottom: 8px;
+}
+
+.btn-portal {
+    width: 100%;
+    padding: 12px;
+    background-color: var(--accent-teal);
+    border: none;
+    border-radius: 6px;
+    font-weight: 700;
+    color: var(--text-dark);
+    cursor: pointer;
+}
+

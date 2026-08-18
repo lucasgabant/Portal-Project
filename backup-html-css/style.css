@@ -1,0 +1,428 @@
+@charset "UTF-8";
+
+/* ==========================================================================
+   VARIÁVEIS DE CORES (Baseadas na Logomarca)
+   ========================================================================== */
+:root {
+    --primary-blue: #1A3B68;      /* Azul Escuro */
+    --accent-teal: #3BE3D0;       /* Verde Água / Turquesa */
+    --bg-light: #E2E4E6;          /* Cinza Claro */
+    --text-dark: #1D2124;         /* Grafite Escuro */
+    --text-dark-btn: #1D2124;  /* Grafite Escuro p/btn */
+    --pure-white: #FFFFFF;        /* Branco */
+    --standart-white: #FFFFFF;
+}
+
+/* ==========================================================================
+   TEMA ESCURO (Dark Mode)
+   ========================================================================== */
+body.dark-mode {
+    --primary-blue: #4A80C4;      /* Azul mais claro para legibilidade no escuro */
+    --bg-light: #252A2E;          /* Fundo de cards/seções escuro */
+    --accent-teal: #3BE3D0;       /* Verde Água / Turquesa */
+    --text-dark: #E2E4E6;         /* Texto claro para contraste */
+    --pure-white: #ffffff;        /* Fundo principal escuro */
+    --standart-white: #121517;
+}
+
+/* Ajustes finos de componentes no tema escuro */
+body.dark-mode .navbar {
+    background-color: #181C1F;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+}
+
+body.dark-mode .hero {
+    background-color: #0F1A28;
+}
+
+body.dark-mode .contact {
+    background-color: #0B0D0E;
+}
+
+body.dark-mode footer {
+    background-color: #070809;
+}
+
+/* Transição suave ao alternar as cores */
+body, .navbar, .hero, .skills, .skill-card, .about, .contact, footer {
+    transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Suporte da seção ao Tema Escuro */
+
+body.dark-mode .testimonial-card {
+    background-color: #1A1F24;
+}
+
+/* ==========================================================================
+   CONFIGURAÇÕES GERAIS E RESETS
+   ========================================================================== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif;
+    scroll-behavior: smooth;
+}
+
+body {
+    color: var(--text-dark);
+    background-color: var(--standart-white);
+    line-height: 1.6;
+}
+
+h1, h2, h3 {
+    font-weight: 700;
+}
+
+a {
+    text-decoration: none;
+    color: inherit;
+}
+
+/* ==========================================================================
+   NAVBAR (Cabeçalho)
+   ========================================================================== */
+.navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 8%;
+    background-color: var(--pure-white);
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--primary-blue);
+}
+
+.logo img {
+    height: 80px;
+    width: auto;
+    object-fit: contain;
+    transition: transform 0.3s ease;
+}
+
+.logo img:hover {
+    transform: scale(1.25);
+}
+
+.nav-links {
+    display: flex;
+    list-style: none;
+    gap: 15px;
+    align-items: center;
+}
+
+.nav-links a:hover {
+    color: var(--primary-blue);
+    font-weight: 600;
+}
+
+.btn-nav {
+    background-color: var(--accent-teal);
+    color: var(--text-dark-btn);
+    padding: 8px 10px;
+    border-radius: 5px;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.nav-links .btn-nav:hover {
+    background-color: var(--primary-blue);
+    color: var(--pure-white);
+}
+
+/* ==========================================================================
+   HERO SECTION (Apresentação Principal)
+   ========================================================================== */
+.hero {
+    background-color: var(--primary-blue);
+    color: var(--pure-white);
+    padding: 80px 8%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 50px;
+}
+
+.hero-content {
+    flex: 1;
+}
+
+.hero-content h1 {
+    font-size: 2.8rem;
+    line-height: 1.2;
+    margin-bottom: 20px;
+}
+
+.hero-content p {
+    color: var(--pure-white);
+    font-size: 1.1rem;
+    margin-bottom: 30px;
+}
+
+.btn-hero {
+    display: inline-block;
+    background-color: var(--accent-teal);
+    color: var(--text-dark-btn);
+    padding: 15px 30px;
+    border-radius: 5px;
+    font-weight: 600;
+    font-size: 1.1rem;
+    transition: background 0.3s ease;
+}
+
+.btn-hero:hover {
+    background-color: var(--pure-white);
+    color: var(--primary-blue);
+}
+
+.hero-image {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+}
+
+.hero-image .avatar-placeholder {
+    width: 350px;
+    height: 350px;
+    background-color: var(--bg-light);
+    border-radius: 50%;
+    border: 8px solid var(--accent-teal);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--primary-blue);
+    font-size: 5rem;
+}
+
+/* ==========================================================================
+   SECTION SKILLS (Habilidades)
+   ========================================================================== */
+.skills {
+    background-color: var(--bg-light);
+    color: var(--text-dark-btn);
+    padding: 80px 8%;
+    text-align: center;
+}
+
+.section-title {
+    font-size: 2.2rem;
+    color: var(--primary-blue);
+    margin-bottom: 40px;
+    position: relative;
+}
+
+.skills-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 30px;
+}
+
+.skill-card {
+    background-color: var(--pure-white);
+    padding: 40px 30px;
+    border-radius: 10px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+    transition: transform 0.3s ease;
+}
+
+.skill-card:hover {
+    transform: translateY(-5px);
+}
+
+.skill-card i {
+    font-size: 2.5rem;
+    color: var(--primary-blue);
+    margin-bottom: 20px;
+}
+
+.skill-card h3 {
+    margin-bottom: 15px;
+    color: var(--primary-blue);
+}
+
+/* ==========================================================================
+   ABOUT (Sobre a Profissional)
+   ========================================================================== */
+.about {
+    padding: 80px 8%;
+    display: flex;
+    align-items: center;
+    gap: 60px;
+}
+
+.about-image {
+    flex: 1;
+    background-color: var(--bg-light);
+    height: 400px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #999;
+}
+
+.about-content {
+    flex: 1;
+}
+
+.about-content p {
+    margin-bottom: 20px;
+    font-size: 1.05rem;
+}
+
+/* ==========================================================================
+   TESTIMONIALS (Depoimentos)
+   ========================================================================== */
+
+.testimonials {
+    background-color: var(--bg-light);
+    text-align: center;
+    padding: 80px 8%;
+}
+
+.testimonials-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 30px;
+    margin-top: 40px;
+}
+
+.testimonial-card {
+    background-color: var(--pure-white);
+    padding: 35px 25px;
+    border-radius: 10px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+    border-top: 4px solid var(--accent-teal);
+    transition: transform 0.3s ease;
+}
+
+.testimonial-card:hover {
+    transform: translateY(-5px);
+}
+
+.stars {
+    color: #FFC107;
+    margin-bottom: 15px;
+    font-size: 0.9rem;
+}
+
+.testimonial-text {
+    font-style: italic;
+    font-size: 1rem;
+    margin-bottom: 25px;
+    color: var(--text-dark);
+}
+
+.testimonial-info h4 {
+    color: var(--primary-blue);
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+
+.testimonial-info span{
+    font-size: 0.85rem;
+    opacity: 0.8;
+    display: block;
+}
+
+
+/* ==========================================================================
+   CONTACT (Botões e Redes Sociais)
+   ========================================================================== */
+.contact {
+    background-color: var(--text-dark);
+    color: var(--pure-white);
+    padding: 80px 8%;
+    text-align: center;
+}
+
+.contact h2 {
+    font-size: 2.2rem;
+    margin-bottom: 25px;
+}
+
+.contact p {
+    color: var(--pure-white);
+    margin-bottom: 40px;
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.contact-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.btn-contact {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 35px;
+    border-radius: 5px;
+    font-weight: 600;
+    font-size: 1.1rem;
+    transition: all 0.3s ease;
+}
+
+.btn-whatsapp {
+    background-color: var(--accent-teal);
+    color: var(--text-dark-btn);
+}
+
+.btn-whatsapp:hover {
+    background-color: var(--pure-white);
+    color: var(--primary-blue);
+}
+
+.btn-instagram {
+    border: 2px solid var(--pure-white);
+    color: var(--pure-white);
+}
+
+.btn-instagram:hover {
+    background-color: var(--pure-white);
+    color: var(--text-dark-btn);
+}
+
+/* ==========================================================================
+   FOOTER (Rodapé)
+   ========================================================================== */
+footer {
+    background-color: #111416;
+    color: #777;
+    text-align: center;
+    padding: 20px;
+    font-size: 0.9rem;
+    border-top: 1px solid #222;
+}
+
+/* ==========================================================================
+   RESPONSIVIDADE (Mobile First / Media Queries)
+   ========================================================================== */
+@media (max-width: 768px) {
+    .navbar { padding: 20px 5%; }
+    .nav-links { display: none; } 
+    .hero { flex-direction: column; text-align: center; padding: 60px 5%; }
+    .hero-content h1 { font-size: 2rem; }
+    .hero-image .avatar-placeholder { width: 250px; height: 250px; font-size: 3.5rem; }
+    .about { flex-direction: column-reverse; padding: 60px 5%; }
+    .about-image { width: 100%; height: 250px; }
+}
