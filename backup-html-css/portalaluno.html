@@ -10,14 +10,14 @@
     <link rel="stylesheet" href="portal.css">
 </head>
 <body>
-    <div id="tela-login" class="login-container">
+    <!-- <div id="tela-login" class="login-container">
         <div class="login-card">
             <div class="login-header">
                 <img src="imagens/teachergiu-logo.png"Logo Teacher Giu" class="login-logo">
                 <h2>Student Portal - Teacher Giu</h2>
                 <p>Access your study area</p>
             </div>
-            <!-- Formulário de Login -->
+             Formulário de Login 
             <form id="form-login">
                 <div class="imput-group">
                     <label for="profile">Access Type</label>
@@ -41,6 +41,79 @@
                 <p>Select your access type and click on <strong>Enter</strong></p>
             </div>
         </div>
+    </div> -->
+
+    <div id="restict-area">
+        <!-- Sidebar Navigation -->
+        
+        <aside class ="sidebar">
+            <i class="fa-solid fa-graduation-cap"></i>
+            <span>Teacher Giu</span>
+        
+            <div class="user-profile">
+                <div class="avatar-circle" id="user-avatar">A</div>
+
+                <div class="user-info">
+                    <strong id="user-name">Student Name</strong>
+                    <span id="user-role">Student</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-menu">
+                <!-- Links visble to student-->
+                <a href="#" class="menu-item-active" id="link-dashboard"><i class="fa-solid fa-chart-line"></i>Dashboard</a>
+                <a href="#" class="menu-item" id="link-modules"><i class="fa-solid fa-book"></i>Modules & Classes</a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button id="btn-logout" class="btn-logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+            </div>
+        </aside>
+
+        <!-- Main Content  -->
+        <main class="main-content">
+            <!--Dashboard Content-->
+            <section id="aba-dashboard" class="content-section">
+
+                <header class="section-header">
+                    <h1>MY STUDY PROGRESS</h1>
+                    <p>Track your learning journey and achievements here.</p>
+                </header>
+            <!-- This part must be automated in the future, but for now it is static.-->
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <i class="fa-solid fa-list-check"></i>
+                        <div>
+                            <h3>General Progress</h3>
+
+                            <div class="progress-bar-bg">
+                                <div class="progress-bar-fill" style="width: 75%;"></div>
+                                </div>
+                                <small>75% Completed</small>
+                            </div>
+                        </div>
+
+                        <div class="metric-card">
+                            <i class="fa-solid fa-file-pdf"></i>
+                            <div>
+                                <h3>Submitted Assignments</h3>
+                                <span>8/10 assignments</span>
+                            </div>
+                        </div>
+
+                        <div class="metric-card">
+                            <i class="fa-solid fa-award"></i>
+                            <div>
+                                <h3>LEVEL TOEFEL ITP</h3>
+                                <span>B2 Intermediate</span>
+                            </div>
+                        </div>
+
+                </div>
+
+            </section>
+
+        </main>
     </div>
 </body>
 </html>
