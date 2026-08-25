@@ -88,7 +88,7 @@ body {
 }
 
 .sidebar{
-    width: 250px;
+    width: 260px;
     background-color: var(--primary-blue);
     color: var(--pure-white);
     padding: 30px 20px;
