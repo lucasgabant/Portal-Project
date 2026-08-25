@@ -133,11 +133,7 @@ body {
     flex: 1;
 }
 
-.siderbar-footer{
-   
-}
-
-.menu-item {
+.menu-item, .menu-item-active {
     color: var(--bg-white);
     text-decoration: none;
     padding: 12px 15px;
@@ -147,7 +143,7 @@ body {
     gap: 10px;
 }
 
-.menu-item:hover, .menu-item.active {
+.menu-item:hover, .menu-item-active:hover {
     background-color: rgba(255, 255, 255, 0.1);
     color: var(--accent-teal);
 }
