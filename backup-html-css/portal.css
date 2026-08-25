@@ -193,3 +193,49 @@ body {
     height: 100%;
     border-radius: 5px;
 }
+
+/* TABELAS E AULAS */
+
+.module-card {
+    background: var(--pure-white);
+    padding: 25px;
+    border-radius: 12px;
+    margin-top: 20px;
+}
+
+.lessions-list{
+    list-style: none;
+    margin-top: 15px;
+}
+
+.lessions-list li{
+    padding: 12px 0;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.btn-download, .btn-submit {
+    margin-left: auto;
+    font-size: 0.85rem;
+    padding: 6px 12px;
+    background-color: var(--bg-light);
+    border-radius: 4px;
+    text-decoration: none;
+    color: var(--text-dark);
+}
+
+.btn-download:hover, .btn-submit:hover {
+    background-color: var(--accent-teal);
+    color: var(--text-dark);
+    transition: 0.5s;
+}
+
+.btn-logout {
+    background: none;
+    border: none;
+    color: #ff6b6b;
+    cursor: pointer;
+    font-weight: 600;
+}
