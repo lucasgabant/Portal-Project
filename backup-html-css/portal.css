@@ -212,7 +212,7 @@ body {
     gap: 10px;
 }
 
-.btn-download, .btn-submit {
+.btn-download, .btn-submit, .btn-add-student {
     margin-left: auto;
     font-size: 0.85rem;
     padding: 6px 12px;
@@ -222,7 +222,7 @@ body {
     color: var(--text-dark);
 }
 
-.btn-download:hover, .btn-submit:hover {
+.btn-download:hover, .btn-submit:hover, .btn-add-student:hover {
     background-color: var(--accent-teal);
     color: var(--text-dark);
     transition: 0.5s;

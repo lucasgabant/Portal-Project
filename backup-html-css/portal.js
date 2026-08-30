@@ -17,7 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Elementos principais
     const telaLogin = document.getElementById('tela-login');
-    const areaRestrita = document.getElementById('area-restrita');
+    const areaRestrita = document.getElementById('restrict-area');
     const formLogin = document.getElementById('form-login');
     const btnLogout = document.getElementById('btn-logout');
 
@@ -28,13 +28,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Abas do Menu
     const linkDashboard = document.getElementById('link-dashboard');
-    const linkModulos = document.getElementById('link-modulos');
+    const linkModulos = document.getElementById('link-modules');
     const linkAdminAlunos = document.getElementById('link-admin-alunos');
     const linkAdminConteudo = document.getElementById('link-admin-conteudo');
 
     // Seções / Conteúdos
     const abaDashboard = document.getElementById('aba-dashboard');
-    const abaModulos = document.getElementById('aba-modulos');
+    const abaModulos = document.getElementById('aba-modules');
     const abaAdminAlunos = document.getElementById('aba-admin-alunos');
 
     // 2. FUNÇÃO DE TROCA DE ABAS
