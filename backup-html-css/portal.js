@@ -37,6 +37,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const abaModulos = document.getElementById('aba-modules');
     const abaAdminAlunos = document.getElementById('aba-admin-alunos');
 
+    // Identifica qual página o usuário está acessando
+    const isStudentPage = window.location.pathname.includes('portalaluno') || !!abaDashboard;
+
     // 2. FUNÇÃO DE TROCA DE ABAS
     function ativarAba(linkClicado, secaoParaExibir) {
         // Esconde todas as seções
@@ -85,6 +88,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const senhaDigitada = document.getElementById('senha').value.trim();
             const perfilSelecionado = document.getElementById('perfil').value;
 
+            // Define o perfil esperado baseado no portal aberto
+            const perfilEsperado = isStudentPage ? 'aluno' : 'professor';
+
             // Busca o usuário correspondente
             const usuarioValido = usuariosCadastrados.find(user => 
                 user.email.toLowerCase() === emailDigitado.toLowerCase() &&
@@ -95,28 +101,22 @@ document.addEventListener('DOMContentLoaded', () => {
             if (usuarioValido) {
                 // Transição de telas
                 telaLogin.style.display = 'none';
-                areaRestrita.classList.remove('hidden');
+                if (areaRestrita) areaRestrita.classList.remove('hidden');
 
                 // Dados da Interface
                 if (userNameText) userNameText.innerText = usuarioValido.nome;
                 if (userAvatar) userAvatar.innerText = usuarioValido.nome.charAt(0).toUpperCase();
+                if (userRoleText) userRoleText.innerText = isStudentPage ? "Student" : "Teacher (Admin)";
 
-                const adminLinks = document.querySelectorAll('.admin-only');
-
-                if (usuarioValido.perfil === 'professor') {
-                    if (userRoleText) userRoleText.innerText = "Professora (Admin)";
-                    adminLinks.forEach(el => el.classList.remove('hidden'));
-                } else {
-                    if (userRoleText) userRoleText.innerText = "Aluno";
-                    adminLinks.forEach(el => el.classList.add('hidden'));
+                // Se a página for de aluno, garante que inicia no Dashboard
+                if (isStudentPage) {
+                    ativarAba(linkDashboard, abaDashboard);
                 }
 
-                // Exibe a aba Dashboard por padrão
-                ativarAba(linkDashboard, abaDashboard);
                 formLogin.reset();
 
             } else {
-                alert("⚠️ E-mail, senha ou tipo de acesso incorretos!\n\nUse para testes:\n• Aluno: aluno@email.com / senha: 123\n• Professora: professora@email.com / senha: 123");
+                alert(`⚠️ E-mail ou senha incorretos para o acesso de ${isStudentPage ? 'Aluno' : 'Professor'}!`);
             }
         });
     }
