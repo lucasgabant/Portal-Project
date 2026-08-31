@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
             nome: "Mariana Silva"
         },
         {
-            email: "professora@email.com",
+            email: "teacher@email.com",
             senha: "123",
             perfil: "professor",
             nome: "Teacher Giulia"
@@ -72,21 +72,13 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    if (linkAdminAlunos) {
-        linkAdminAlunos.addEventListener('click', (e) => {
-            e.preventDefault();
-            ativarAba(linkAdminAlunos, abaAdminAlunos);
-        });
-    }
-
     // 3. LOGICA DE SUBMIT DO LOGIN
     if (formLogin) {
         formLogin.addEventListener('submit', (event) => {
             event.preventDefault();
 
             const emailDigitado = document.getElementById('email').value.trim();
-            const senhaDigitada = document.getElementById('senha').value.trim();
-            const perfilSelecionado = document.getElementById('perfil').value;
+            const senhaDigitada = document.getElementById('pass').value.trim();
 
             // Define o perfil esperado baseado no portal aberto
             const perfilEsperado = isStudentPage ? 'aluno' : 'professor';
@@ -94,8 +86,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Busca o usuário correspondente
             const usuarioValido = usuariosCadastrados.find(user => 
                 user.email.toLowerCase() === emailDigitado.toLowerCase() &&
-                user.senha === senhaDigitada &&
-                user.perfil === perfilSelecionado
+                user.senha === senhaDigitada
             );
 
             if (usuarioValido) {

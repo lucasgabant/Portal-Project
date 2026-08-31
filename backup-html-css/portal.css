@@ -89,11 +89,15 @@ body {
 
 .sidebar{
     width: 260px;
+    height: 100vh;
+    position: fixed;
     background-color: var(--primary-blue);
     color: var(--pure-white);
     padding: 30px 20px;
-    display: flex;
     flex-direction: column;
+    top: 0;
+    left: 0;
+    z-index: 100;
 }
 
 .sidebar-brand {
@@ -149,7 +153,9 @@ body {
 }
 
 .main-content {
-    flex: 1;
+    margin-left: 260px; 
+    width: calc(100% - 260px);
+    min-height: 100vh;
     padding: 40px;
 }
 
