@@ -119,7 +119,7 @@ body {
 }
 
 .avatar-circle{
-    width: 50px;
+    width: 45px;
     height: 40px;
     background-color: var(--accent-teal);
     color: var(--text-dark);
@@ -157,6 +157,12 @@ body {
     width: calc(100% - 260px);
     min-height: 100vh;
     padding: 40px;
+}
+
+.section-header {
+    background-image: linear-gradient(to right, var(--accent-teal), transparent);
+    padding: 15px 10px;
+    border-radius: 6px;
 }
 
 /* DASHBOARD & CARDS */
