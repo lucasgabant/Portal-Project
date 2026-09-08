@@ -224,6 +224,24 @@ body {
     gap: 10px;
 }
 
+.student-list {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+.student-list th, .student-list td {
+    padding: 12px;
+    border-bottom: 1px solid var(--primary-blue);
+    text-align: left;
+}
+
+.student-list th {
+    background-color: var(--primary-blue);
+    color: var(--pure-white);
+}
+
+
 .btn-download, .btn-submit, .btn-add-student {
     margin-left: auto;
     font-size: 0.85rem;
