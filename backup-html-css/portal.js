@@ -1,122 +1,151 @@
-document.addEventListener('DOMContentLoaded', () => {
-    // 1. BASE DE DADOS DE TESTE
-    const usuariosCadastrados = [
-        {
-            email: "aluno@email.com",
-            senha: "123",
-            perfil: "aluno",
-            nome: "Mariana Silva"
-        },
-        {
-            email: "teacher@email.com",
-            senha: "123",
-            perfil: "professor",
-            nome: "Teacher Giulia"
-        }
-    ];
+// Base de dados simulada para validação no Front-End
+const USERS_DB = [
+    {
+        email: "aluno@teachergiu.com",
+        pass: "123456",
+        name: "Lucas Silva",
+        role: "student"
+    },
+    {
+        email: "giu@teachergiu.com",
+        pass: "123456",
+        name: "Giulia Bittencourt",
+        role: "teacher"
+    }
+];
 
-    // Elementos principais
-    const telaLogin = document.getElementById('tela-login');
-    const areaRestrita = document.getElementById('restrict-area');
-    const formLogin = document.getElementById('form-login');
-    const btnLogout = document.getElementById('btn-logout');
+document.addEventListener("DOMContentLoaded", () => {
+    // Identifica em qual página o usuário está no momento
+    const currentPage = window.location.pathname.split("/").pop();
+    
+    // Verifica sessão ativa
+    const sessionUser = JSON.parse(localStorage.getItem("user_session"));
 
-    // Elementos de perfil
-    const userNameText = document.getElementById('user-name');
-    const userRoleText = document.getElementById('user-role');
-    const userAvatar = document.getElementById('user-avatar');
-
-    // Abas do Menu
-    const linkDashboard = document.getElementById('link-dashboard');
-    const linkModulos = document.getElementById('link-modules');
-    const linkAdminAlunos = document.getElementById('link-admin-alunos');
-    const linkAdminConteudo = document.getElementById('link-admin-conteudo');
-
-    // Seções / Conteúdos
-    const abaDashboard = document.getElementById('aba-dashboard');
-    const abaModulos = document.getElementById('aba-modules');
-    const abaAdminAlunos = document.getElementById('aba-admin-alunos');
-
-    // Identifica qual página o usuário está acessando
-    const isStudentPage = window.location.pathname.includes('portalaluno') || !!abaDashboard;
-
-    // 2. FUNÇÃO DE TROCA DE ABAS
-    function ativarAba(linkClicado, secaoParaExibir) {
-        // Esconde todas as seções
-        [abaDashboard, abaModulos, abaAdminAlunos].forEach(secao => {
-            if (secao) secao.classList.add('hidden');
-        });
-
-        // Remove classe 'active' de todos os links
-        [linkDashboard, linkModulos, linkAdminAlunos, linkAdminConteudo].forEach(link => {
-            if (link) link.classList.remove('active');
-        });
-
-        // Exibe a seção desejada e ativa o link
-        if (secaoParaExibir) secaoParaExibir.classList.remove('hidden');
-        if (linkClicado) linkClicado.classList.add('active');
+    if (sessionUser) {
+        validarAcessoPagina(sessionUser, currentPage);
+    } else {
+        exibirTelaLogin();
     }
 
-    // Eventos de clique no Menu
-    if (linkDashboard) {
-        linkDashboard.addEventListener('click', (e) => {
-            e.preventDefault();
-            ativarAba(linkDashboard, abaDashboard);
-        });
-    }
-
-    if (linkModulos) {
-        linkModulos.addEventListener('click', (e) => {
-            e.preventDefault();
-            ativarAba(linkModulos, abaModulos);
-        });
-    }
-
-    // 3. LOGICA DE SUBMIT DO LOGIN
-    if (formLogin) {
-        formLogin.addEventListener('submit', (event) => {
-            event.preventDefault();
-
-            const emailDigitado = document.getElementById('email').value.trim();
-            const senhaDigitada = document.getElementById('pass').value.trim();
-
-            // Define o perfil esperado baseado no portal aberto
-            const perfilEsperado = isStudentPage ? 'aluno' : 'professor';
-
-            // Busca o usuário correspondente
-            const usuarioValido = usuariosCadastrados.find(user => 
-                user.email.toLowerCase() === emailDigitado.toLowerCase() &&
-                user.senha === senhaDigitada
-            );
-
-            if (usuarioValido) {
-                // Transição de telas
-                telaLogin.style.display = 'none';
-                if (areaRestrita) areaRestrita.classList.remove('hidden');
-
-                // Dados da Interface
-                if (userNameText) userNameText.innerText = usuarioValido.nome;
-                if (userAvatar) userAvatar.innerText = usuarioValido.nome.charAt(0).toUpperCase();
-                if (userRoleText) userRoleText.innerText = isStudentPage ? "Student" : "Teacher (Admin)";
-
-                // Se a página for de aluno, garante que inicia no Dashboard
-                if (isStudentPage) {
-                    ativarAba(linkDashboard, abaDashboard);
-                }
-
-                formLogin.reset();
-
-            } else {
-                alert(`⚠️ E-mail ou senha incorretos para o acesso de ${isStudentPage ? 'Aluno' : 'Professor'}!`);
-            }
-        });
-    }
-
-    // 4. LOGOUT
-    if (btnLogout) {
-        btnLogout.addEventListener('click', () => {
-            areaRestrita.classList.add('hidden');
-            telaLogin.style.display = 'flex';
-        });
-    }
+    // Inicializar manipuladores de eventos
+    configurarFormularioLogin();
+    configurarLogout();
+    configurarNavegacaoAbas();
 });
+
+// 1. Controle de Login e Redirecionamento
+function configurarFormularioLogin() {
+    const formLogin = document.getElementById("form-login");
+    if (!formLogin) return;
+
+    formLogin.addEventListener("submit", (e) => {
+        e.preventDefault();
+
+        // Correção de seletor: no HTML do professor o label compartilha o ID 'pass'
+        const emailInput = document.getElementById("email").value;
+        const passInput = formLogin.querySelector("input[type='password']").value;
+
+        // Autenticação
+        const user = USERS_DB.find(u => u.email === emailInput && u.pass === passInput);
+
+        if (user) {
+            // Salva a sessão no navegador
+            localStorage.setItem("user_session", JSON.stringify(user));
+
+            // Redireciona com base no perfil (Role)
+            if (user.role === "student") {
+                window.location.href = "portalaluno.html";
+            } else if (user.role === "teacher") {
+                window.location.href = "portalprof.html";
+            }
+        } else {
+            alert("E-mail ou senha incorretos.");
+        }
+    });
+}
+
+// 2. Proteção de Rotas (Guarda de Acesso)
+function validarAcessoPagina(user, currentPage) {
+    const isAlunoPage = currentPage.includes("portalaluno.html");
+    const isProfPage = currentPage.includes("portalprof.html");
+
+    // Impede o aluno de acessar a página do professor via URL
+    if (isAlunoPage && user.role !== "student") {
+        alert("Acesso negado. Redirecionando para o painel administrativo.");
+        window.location.href = "portalprof.html";
+        return;
+    }
+
+    // Impede o professor de acessar a página do aluno via URL
+    if (isProfPage && user.role !== "teacher") {
+        alert("Acesso negado. Redirecionando para o portal do aluno.");
+        window.location.href = "portalaluno.html";
+        return;
+    }
+
+    // Oculta tela de login e exibe o sistema
+    exibirAreaRestrita(user);
+}
+
+// 3. Exibição e Inicialização dos Dados do Usuário
+function exibirAreaRestrita(user) {
+    const telaLogin = document.getElementById("tela-login");
+    const restrictArea = document.getElementById("restrict-area");
+
+    if (telaLogin) telaLogin.classList.add("hidden");
+    if (restrictArea) restrictArea.classList.remove("hidden");
+
+    // Preenche informações do usuário na barra lateral (se existirem na tela)
+    const userNameElem = document.getElementById("user-name");
+    const userRoleElem = document.getElementById("user-role");
+    const userAvatarElem = document.getElementById("user-avatar");
+
+    if (userNameElem) userNameElem.textContent = user.name;
+    if (userRoleElem) userRoleElem.textContent = user.role === "teacher" ? "Teacher / Admin" : "Student";
+    if (userAvatarElem) userAvatarElem.textContent = user.name.charAt(0).toUpperCase();
+}
+
+function exibirTelaLogin() {
+    const telaLogin = document.getElementById("tela-login");
+    const restrictArea = document.getElementById("restrict-area");
+
+    if (telaLogin) telaLogin.classList.remove("hidden");
+    if (restrictArea) restrictArea.classList.add("hidden");
+}
+
+// 4. Encerrar Sessão (Logout)
+function configurarLogout() {
+    const btnLogout = document.getElementById("btn-logout");
+    if (btnLogout) {
+        btnLogout.addEventListener("click", () => {
+            localStorage.removeItem("user_session");
+            location.reload();
+        });
+    }
+}
+
+// 5. Navegação por Abas (Exclusivo da visão do aluno)
+function configurarNavegacaoAbas() {
+    const linkDashboard = document.getElementById("link-dashboard");
+    const linkModules = document.getElementById("link-modules");
+    const abaDashboard = document.getElementById("aba-dashboard");
+    const abaModules = document.getElementById("aba-modules");
+
+    if (linkDashboard && linkModules) {
+        linkDashboard.addEventListener("click", (e) => {
+            e.preventDefault();
+            linkDashboard.classList.add("menu-item-active");
+            linkModules.classList.remove("menu-item-active");
+            abaDashboard.classList.remove("hidden");
+            abaModules.classList.add("hidden");
+        });
+
+        linkModules.addEventListener("click", (e) => {
+            e.preventDefault();
+            linkModules.classList.add("menu-item-active");
+            linkDashboard.classList.remove("menu-item-active");
+            abaModules.classList.remove("hidden");
+            abaDashboard.classList.add("hidden");
+        });
+    }
+}
