@@ -3,7 +3,7 @@ const USERS_DB = [
     {
         email: "aluno@teachergiu.com",
         pass: "123456",
-        name: "Lucas Silva",
+        name: "Fulano de Tal",
         role: "student"
     },
     {
