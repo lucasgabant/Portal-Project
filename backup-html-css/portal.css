@@ -241,8 +241,49 @@ body {
     color: var(--pure-white);
 }
 
+.actions-container {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
 
-.btn-download, .btn-submit, .btn-add-student {
+.btn-action {
+    width: auto;
+    padding: 6px 12px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.btn-edit {
+    background-color: var(--accent-teal, #3BE3D0);
+    color: var(--text-dark, #1D2124);
+}
+
+.btn-edit:hover {
+    opacity: 0.85;
+}
+
+/* Botão Delete (Tom vermelho suave) */
+.btn-delete {
+    background-color: #ff6b6b;
+    color: #ffffff;
+}
+
+.btn-delete:hover {
+    background-color: #e05252;
+}
+
+#btn-add-student {
+    width: fit-content;
+    padding: 10px 20px;
+    margin-bottom: 20px;
+}
+
+.btn-download, .btn-submit {
     margin-left: auto;
     font-size: 0.85rem;
     padding: 6px 12px;
