@@ -88,6 +88,7 @@ body {
 }
 
 .sidebar{
+    display: flex;
     width: 260px;
     height: 100vh;
     position: fixed;
@@ -138,7 +139,7 @@ body {
 }
 
 .menu-item, .menu-item-active {
-    color: var(--bg-white);
+    color: var(--bg-pure-white);
     text-decoration: none;
     padding: 12px 15px;
     border-radius: 6px;
