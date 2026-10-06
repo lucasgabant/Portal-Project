@@ -19,7 +19,39 @@ document.addEventListener("DOMContentLoaded", () => {
     const currentPage = window.location.pathname.split("/").pop();
     
     // Verifica sessão ativa
-    const sessionUser = JSON.parse(localStorage.getItem("user_session"));
+    const sessionUser = lerSessao();
+
+    function lerSessao() {
+    try {
+        const valor = localStorage.getItem("user_session");
+        if (!valor) return null;
+
+        const user = JSON.parse(valor);
+
+        const valido =
+            user !== null &&
+            typeof user === "object" &&
+            typeof user.name === "string" &&
+            user.name.trim().length > 0 &&
+            typeof user.email === "string" &&
+            ["student", "teacher"].includes(user.role);
+
+        if (!valido) {
+            localStorage.removeItem("user_session");
+            return null;
+        }
+
+        return user;
+    } catch {
+        try {
+            localStorage.removeItem("user_session");
+        } catch {
+            // O navegador também pode bloquear o armazenamento.
+        }
+
+        return null;
+    }
+}
 
     if (sessionUser) {
         validarAcessoPagina(sessionUser, currentPage);
@@ -126,26 +158,40 @@ function configurarLogout() {
 
 // 5. Navegação por Abas (Exclusivo da visão do aluno)
 function configurarNavegacaoAbas() {
-    const linkDashboard = document.getElementById("link-dashboard");
-    const linkModules = document.getElementById("link-modules");
-    const abaDashboard = document.getElementById("aba-dashboard");
-    const abaModules = document.getElementById("aba-modules");
+    const abas = [
+        {
+            link: document.getElementById("link-dashboard"),
+            painel: document.getElementById("aba-dashboard")
+        },
+        {
+            link: document.getElementById("link-modules"),
+            painel: document.getElementById("aba-modules")
+        }
+    ];
 
-    if (linkDashboard && linkModules) {
-        linkDashboard.addEventListener("click", (e) => {
-            e.preventDefault();
-            linkDashboard.classList.add("menu-item-active");
-            linkModules.classList.remove("menu-item-active");
-            abaDashboard.classList.remove("hidden");
-            abaModules.classList.add("hidden");
-        });
+    if (abas.some(aba => !aba.link || !aba.painel)) return;
 
-        linkModules.addEventListener("click", (e) => {
-            e.preventDefault();
-            linkModules.classList.add("menu-item-active");
-            linkDashboard.classList.remove("menu-item-active");
-            abaModules.classList.remove("hidden");
-            abaDashboard.classList.add("hidden");
+    function selecionarAba(indice) {
+        abas.forEach((aba, i) => {
+            const selecionada = i === indice;
+
+            aba.link.classList.toggle("active", selecionada);
+            aba.painel.classList.toggle("hidden", !selecionada);
+
+            if (selecionada) {
+                aba.link.setAttribute("aria-current", "page");
+            } else {
+                aba.link.removeAttribute("aria-current");
+            }
         });
     }
+
+    abas.forEach((aba, indice) => {
+        aba.link.addEventListener("click", event => {
+            event.preventDefault();
+            selecionarAba(indice);
+        });
+    });
+
+    selecionarAba(0);
 }
