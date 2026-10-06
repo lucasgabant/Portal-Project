@@ -138,7 +138,7 @@ body {
     flex: 1;
 }
 
-.menu-item, .menu-item-active {
+.menu-item {
     color: var(--bg-pure-white);
     text-decoration: none;
     padding: 12px 15px;
@@ -148,9 +148,19 @@ body {
     gap: 10px;
 }
 
+.menu-item.active  {
+    background-color: var(--accent-teal);
+    color: var(--text-dark);
+}
+
 .menu-item:hover, .menu-item-active:hover {
     background-color: rgba(255, 255, 255, 0.1);
     color: var(--accent-teal);
+}
+
+.menu-item:focus-visible {
+    outline: 2px solid var(--accent-teal);
+    outline-offset: 3px;
 }
 
 .main-content {
