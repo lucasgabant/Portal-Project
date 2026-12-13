@@ -1,197 +1,110 @@
-// Base de dados simulada para validação no Front-End
-const USERS_DB = [
-    {
-        email: "aluno@teachergiu.com",
-        pass: "123456",
-        name: "Fulano de Tal",
-        role: "student"
-    },
-    {
-        email: "giu@teachergiu.com",
-        pass: "123456",
-        name: "Giulia Bittencourt",
-        role: "teacher"
+// Both portal pages load this script after the form.
+const byId = id => document.getElementById(id);
+const form = byId('form-login');
+const login = byId('tela-login');
+const area = byId('restrict-area');
+const teacherPage = location.pathname.endsWith('portalprof.html');
+const main = area.querySelector('main');
+const message = document.createElement('p');
+message.setAttribute('role', 'alert');
+form.append(message);
+const submit = form.querySelector('[type="submit"]') || form.querySelector('button');
+submit.disabled = true;
+form.addEventListener('submit', event => event.preventDefault());
+
+function line(parent, tag, value) {
+    const el = document.createElement(tag);
+    el.textContent = value;
+    parent.append(el);
+    return el;
+}
+
+async function start() {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+    const db = createClient('https://pagiltepjrhnuhjvenzr.supabase.co', 'sb_publishable_N69Noqw6dtGz-aECGdzibQ_LmZrC37a', {
+        auth: {persistSession: false, detectSessionInUrl: false}
+    });
+    function reset() {
+        area.classList.add('hidden');
+        login.classList.remove('hidden');
+        main.replaceChildren();
+        form.reset();
     }
-];
+    db.auth.onAuthStateChange(event => {
+        if (event === 'SIGNED_OUT') reset();
+    });
+    byId('btn-logout').onclick = async () => {
+        reset();
+        try { await db.auth.signOut({scope: 'local'}); }
+        finally { location.reload(); }
+    };
+    async function dashboard(user) {
+        const {data: profile} = await db.from('users').select('user_name,role')
+            .eq('user_id', user.id).maybeSingle().throwOnError();
+        const teacher = ['teacher','admin'].includes(profile?.role?.toLowerCase());
+        if (teacher !== teacherPage) return false;
 
-document.addEventListener("DOMContentLoaded", () => {
-    // Identifica em qual página o usuário está no momento
-    const currentPage = window.location.pathname.split("/").pop();
-    
-    // Verifica sessão ativa
-    const sessionUser = lerSessao();
+        let query = db.from('courses').select('id,ttile,description,is_active').order('id');
+        if (teacher) query = query.eq('user_id', user.id);
+        const {data: courses} = await query.throwOnError();
+        const {data: roster} = teacher && courses.length
+            ? await db.from('enrollments').select('course_id,student_id,status')
+                .in('course_id', courses.map(c => c.id)).throwOnError()
+            : {data: []};
 
-    function lerSessao() {
-    try {
-        const valor = localStorage.getItem("user_session");
-        if (!valor) return null;
-
-        const user = JSON.parse(valor);
-
-        const valido =
-            user !== null &&
-            typeof user === "object" &&
-            typeof user.name === "string" &&
-            user.name.trim().length > 0 &&
-            typeof user.email === "string" &&
-            ["student", "teacher"].includes(user.role);
-
-        if (!valido) {
-            localStorage.removeItem("user_session");
-            return null;
+        main.replaceChildren();
+        const name = profile?.user_name || user.email;
+        line(main, 'h1', 'Welcome, ' + name);
+        const list = document.createElement('section');
+        main.append(list);
+        line(list, 'h2', teacher ? 'My courses and enrollments' : 'My courses');
+        if (!courses.length) line(list, 'p', teacher ? 'No courses assigned.' : 'No active enrollments.');
+        for (const course of courses) {
+            const card = document.createElement('article');
+            card.className = 'module-card';
+            list.append(card);
+            line(card, 'h3', course.ttile || 'Course ' + course.id);
+            line(card, 'p', course.description || '');
+            if (teacher) {
+                const rows = roster.filter(row => row.course_id === course.id);
+                line(card, 'strong', (course.is_active ? 'Active' : 'Inactive') + ' · Enrollments: ' + rows.length);
+                for (const row of rows) line(card, 'p', (row.student_id || 'Unassigned') + ' · ' + (row.status || 'Pending'));
+            }
         }
-
-        return user;
-    } catch {
+        if (!teacher) {
+            byId('user-name').textContent = name;
+            byId('user-avatar').textContent = name[0].toUpperCase();
+            byId('link-modules').textContent = 'My courses';
+            byId('link-modules').onclick = e => { e.preventDefault(); list.scrollIntoView(); };
+            byId('link-dashboard').onclick = e => { e.preventDefault(); main.firstChild.scrollIntoView(); };
+        }
+        login.classList.add('hidden');
+        area.classList.remove('hidden');
+        return true;
+    }
+    submit.disabled = false;
+    form.addEventListener('submit', async () => {
+        if (submit.disabled) return;
+        submit.disabled = true;
+        message.textContent = 'Signing in…';
         try {
-            localStorage.removeItem("user_session");
+            const {data, error} = await db.auth.signInWithPassword({
+                email: byId('email').value.trim(), password: byId('pass').value
+            });
+            if (error) {
+                message.textContent = 'Unable to sign in. Check your email and password.';
+            } else if (!await dashboard(data.user)) {
+                await db.auth.signOut({scope:'local'});
+                message.textContent = 'Please use the ' + (teacherPage ? 'student' : 'teacher') + ' portal.';
+            } else message.textContent = '';
         } catch {
-            // O navegador também pode bloquear o armazenamento.
-        }
-
-        return null;
-    }
-}
-
-    if (sessionUser) {
-        validarAcessoPagina(sessionUser, currentPage);
-    } else {
-        exibirTelaLogin();
-    }
-
-    // Inicializar manipuladores de eventos
-    configurarFormularioLogin();
-    configurarLogout();
-    configurarNavegacaoAbas();
-});
-
-// 1. Controle de Login e Redirecionamento
-function configurarFormularioLogin() {
-    const formLogin = document.getElementById("form-login");
-    if (!formLogin) return;
-
-    formLogin.addEventListener("submit", (e) => {
-        e.preventDefault();
-
-        // Correção de seletor: no HTML do professor o label compartilha o ID 'pass'
-        const emailInput = document.getElementById("email").value;
-        const passInput = formLogin.querySelector("input[type='password']").value;
-
-        // Autenticação
-        const user = USERS_DB.find(u => u.email === emailInput && u.pass === passInput);
-
-        if (user) {
-            // Salva a sessão no navegador
-            localStorage.setItem("user_session", JSON.stringify(user));
-
-            // Redireciona com base no perfil (Role)
-            if (user.role === "student") {
-                window.location.href = "portalaluno.html";
-            } else if (user.role === "teacher") {
-                window.location.href = "portalprof.html";
-            }
-        } else {
-            alert("E-mail ou senha incorretos.");
+            reset();
+            message.textContent = 'Unable to load your portal. Please try again.';
+            await db.auth.signOut({scope:'local'}).catch(() => {});
+        } finally {
+            byId('pass').value = '';
+            submit.disabled = false;
         }
     });
 }
-
-// 2. Proteção de Rotas (Guarda de Acesso)
-function validarAcessoPagina(user, currentPage) {
-    const isAlunoPage = currentPage.includes("portalaluno.html");
-    const isProfPage = currentPage.includes("portalprof.html");
-
-    // Impede o aluno de acessar a página do professor via URL
-    if (isAlunoPage && user.role !== "student") {
-        alert("Acesso negado. Redirecionando para o painel administrativo.");
-        window.location.href = "portalprof.html";
-        return;
-    }
-
-    // Impede o professor de acessar a página do aluno via URL
-    if (isProfPage && user.role !== "teacher") {
-        alert("Acesso negado. Redirecionando para o portal do aluno.");
-        window.location.href = "portalaluno.html";
-        return;
-    }
-
-    // Oculta tela de login e exibe o sistema
-    exibirAreaRestrita(user);
-}
-
-// 3. Exibição e Inicialização dos Dados do Usuário
-function exibirAreaRestrita(user) {
-    const telaLogin = document.getElementById("tela-login");
-    const restrictArea = document.getElementById("restrict-area");
-
-    if (telaLogin) telaLogin.classList.add("hidden");
-    if (restrictArea) restrictArea.classList.remove("hidden");
-
-    // Preenche informações do usuário na barra lateral (se existirem na tela)
-    const userNameElem = document.getElementById("user-name");
-    const userRoleElem = document.getElementById("user-role");
-    const userAvatarElem = document.getElementById("user-avatar");
-
-    if (userNameElem) userNameElem.textContent = user.name;
-    if (userRoleElem) userRoleElem.textContent = user.role === "teacher" ? "Teacher / Admin" : "Student";
-    if (userAvatarElem) userAvatarElem.textContent = user.name.charAt(0).toUpperCase();
-}
-
-function exibirTelaLogin() {
-    const telaLogin = document.getElementById("tela-login");
-    const restrictArea = document.getElementById("restrict-area");
-
-    if (telaLogin) telaLogin.classList.remove("hidden");
-    if (restrictArea) restrictArea.classList.add("hidden");
-}
-
-// 4. Encerrar Sessão (Logout)
-function configurarLogout() {
-    const btnLogout = document.getElementById("btn-logout");
-    if (btnLogout) {
-        btnLogout.addEventListener("click", () => {
-            localStorage.removeItem("user_session");
-            location.reload();
-        });
-    }
-}
-
-// 5. Navegação por Abas (Exclusivo da visão do aluno)
-function configurarNavegacaoAbas() {
-    const abas = [
-        {
-            link: document.getElementById("link-dashboard"),
-            painel: document.getElementById("aba-dashboard")
-        },
-        {
-            link: document.getElementById("link-modules"),
-            painel: document.getElementById("aba-modules")
-        }
-    ];
-
-    if (abas.some(aba => !aba.link || !aba.painel)) return;
-
-    function selecionarAba(indice) {
-        abas.forEach((aba, i) => {
-            const selecionada = i === indice;
-
-            aba.link.classList.toggle("active", selecionada);
-            aba.painel.classList.toggle("hidden", !selecionada);
-
-            if (selecionada) {
-                aba.link.setAttribute("aria-current", "page");
-            } else {
-                aba.link.removeAttribute("aria-current");
-            }
-        });
-    }
-
-    abas.forEach((aba, indice) => {
-        aba.link.addEventListener("click", event => {
-            event.preventDefault();
-            selecionarAba(indice);
-        });
-    });
-
-    selecionarAba(0);
-}
+start().catch(() => { message.textContent = 'Unable to connect. Reload the page to try again.'; });
