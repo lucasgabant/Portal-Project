@@ -1,197 +1,330 @@
-// Base de dados simulada para validação no Front-End
-const USERS_DB = [
-    {
-        email: "aluno@teachergiu.com",
-        pass: "123456",
-        name: "Fulano de Tal",
-        role: "student"
-    },
-    {
-        email: "giu@teachergiu.com",
-        pass: "123456",
-        name: "Giulia Bittencourt",
-        role: "teacher"
+// Both portal pages load this script after the form.
+const byId = id => document.getElementById(id);
+const form = byId('form-login');
+const login = byId('tela-login');
+const area = byId('restrict-area');
+const teacherPage = location.pathname.endsWith('portalprof.html');
+const main = area.querySelector('main');
+const message = document.createElement('p');
+message.setAttribute('role', 'alert');
+form.append(message);
+const submit = form.querySelector('[type="submit"]') || form.querySelector('button');
+submit.disabled = true;
+form.addEventListener('submit', event => event.preventDefault());
+
+function line(parent, tag, value) {
+    const el = document.createElement(tag);
+    el.textContent = value;
+    parent.append(el);
+    return el;
+}
+
+const learningStyles = document.createElement('style');
+learningStyles.textContent = `.learning {margin:1rem 0; color:#193449; overflow-wrap:anywhere}
+.learning details,.learning>div>details {margin:.65rem 0;padding:.65rem;border-left:3px solid #76b5ac;background:#f5faf9}
+.learning summary {cursor:pointer;font-weight:600; padding:.45rem;color:#145c56}
+.learning form {display:grid;gap:.7rem;max-width:38rem;padding:.6rem}
+.learning label {display:grid;gap:.25rem;font-size:.9rem}
+.learning input,.learning textarea {box-sizing:border-box;min-width:0;width:100%;padding:.65rem;border:1px solid #96b2ae;border-radius:6px;background:white;color:#193449;font:inherit}
+.learning textarea {min-height:6rem}
+.learning p {white-space:pre-wrap;margin:.5rem 0}
+.learning h4 {margin:1rem 0 .5rem}
+.learning button,.learning a {cursor:pointer;margin:.45rem;padding:.55rem .85rem;background:#14655d;color:white;border:0;border-radius:6px;font:inherit}
+.learning a {display:inline-block}
+.learning button:disabled {opacity:.55}
+.learning [role=alert] {color:#943921}
+@media(max-width:700px){.learning details {padding:.25rem}}`;
+document.head.append(learningStyles);
+
+async function start() {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm');
+    const db = createClient('https://pagiltepjrhnuhjvenzr.supabase.co', 'sb_publishable_N69Noqw6dtGz-aECGdzibQ_LmZrC37a', {
+        auth: {persistSession: false, detectSessionInUrl: false}
+    });
+    function reset() {
+        area.classList.add('hidden');
+        login.classList.remove('hidden');
+        main.replaceChildren();
+        form.reset();
     }
-];
+    db.auth.onAuthStateChange(event => {
+        if (event === 'SIGNED_OUT') reset();
+    });
+    byId('btn-logout').onclick = async () => {
+        reset();
+        try { await db.auth.signOut({scope: 'local'}); }
+        finally { location.reload(); }
+    };
+    async function dashboard(user) {
+        const {data: profile} = await db.from('users').select('id,user_name,role')
+            .eq('user_id', user.id).maybeSingle().throwOnError();
+        const teacher = ['teacher','admin'].includes(profile?.role?.toLowerCase());
+        if (teacher !== teacherPage) return false;
 
-document.addEventListener("DOMContentLoaded", () => {
-    // Identifica em qual página o usuário está no momento
-    const currentPage = window.location.pathname.split("/").pop();
-    
-    // Verifica sessão ativa
-    const sessionUser = lerSessao();
+        let query = db.from('courses').select('id,title,description,is_active').order('id');
+        if (teacher) query = query.eq('teacher_id', user.id);
+        const {data: courses} = await query.throwOnError();
+        const {data: roster} = teacher && courses.length
+            ? await db.from('enrollments').select('course_id,student_id,status')
+                .in('course_id', courses.map(c => c.id)).throwOnError()
+            : {data: []};
 
-    function lerSessao() {
-    try {
-        const valor = localStorage.getItem("user_session");
-        if (!valor) return null;
+        main.replaceChildren();
+        const name = profile?.user_name || user.email;
+        line(main, 'h1', 'Welcome, ' + name);
+        const list = document.createElement('section');
+        main.append(list);
+        line(list, 'h2', teacher ? 'My courses and enrollments' : 'My courses');
+        if (!courses.length) line(list, 'p', teacher ? 'No courses assigned.' : 'No active enrollments.');
+        function mountCourse(card, course) {
+            const section = (parent, label, key) => {
+                const box = line(parent, 'details', '');
+                box.dataset.key = key;
+                line(box, 'summary', label);
+                return box;
+            };
+            const root = section(card, 'Modules & classes', 'root');
+            root.className = 'learning';
+            const status = line(root, 'p', '');
+            status.setAttribute('role', 'status');
+            const body = line(root, 'div', '');
+            let busy = false;
+            const order = (a,b) => (a.position ?? Infinity) - (b.position ?? Infinity) || a.id - b.id;
+            const fields = {
+                modules: ['title','description','position'],
+                lessons: ['title','description','position'],
+                materials: ['title','external_url'],
+                activities: ['title','description','instructions','due_at'],
+                submissions: ['answer_text'],
+                feedbacks: ['comment','grade','additional_comments']
+            };
+            const labels = {title:'Title', description:'Description', position:'Position',
+                external_url:'HTTPS link', instructions:'Instructions', due_at:'Deadline (local time)',
+                answer_text:'Your answer', comment:'Feedback', grade:'Grade', additional_comments:'Additional comments'};
+            const buckets = {materials:'course-materials', submissions:'student-submissions'};
+            const date = value => new Date(value).toLocaleString();
+            const mime = 'application/pdf,audio/mpeg,audio/mp4,audio/wav,audio/webm,audio/ogg,image/png,image/jpeg,video/mp4';
 
-        const user = JSON.parse(valor);
+            function attachment(parent, table, path) {
+                if (!path) return;
+                const btn = line(parent, 'button', 'Download attachment');
+                btn.type = 'button';
+                btn.onclick = async () => {
+                    btn.disabled = true;
+                    try {
+                        const {data,error} = await db.storage.from(buckets[table]).download(path);
+                        if (error) throw error;
+                        const link = document.createElement('a');
+                        link.href = URL.createObjectURL(data);
+                        link.download = path.split('/').pop();
+                        link.click();
+                        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+                    } catch { status.textContent = 'Download failed. Check your access and try again.'; }
+                    finally { btn.disabled = false; }
+                };
+            }
 
-        const valido =
-            user !== null &&
-            typeof user === "object" &&
-            typeof user.name === "string" &&
-            user.name.trim().length > 0 &&
-            typeof user.email === "string" &&
-            ["student", "teacher"].includes(user.role);
+            function editor(parent, table, label, relation, row) {
+                const panel = section(parent, label, 'editor');
+                const form = line(panel, 'form', '');
+                const inputs = {};
+                for (const key of fields[table]) {
+                    const wrap = line(form, 'label', labels[key]);
+                    const long = ['description','instructions','answer_text','comment','additional_comments'].includes(key);
+                    const input = inputs[key] = line(wrap, long ? 'textarea' : 'input', '');
+                    input.name = key;
+                    input.required = key === 'title' || key === 'comment';
+                    if (!long) input.type = ({position:'number',grade:'number',due_at:'datetime-local',external_url:'url'})[key] || 'text';
+                    if (key === 'grade') input.step = 'any';
+                    input.value = row?.[key] ?? '';
+                    if (key === 'due_at' && row?.due_at) {
+                        const d = new Date(row.due_at);
+                        input.value = new Date(+d - d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+                    }
+                }
+                let picker, uploaded;
+                if (!row && buckets[table]) {
+                    picker = line(line(form, 'label', 'Attachment · PDF, audio, MP4, PNG or JPEG · 20 MB max'), 'input', '');
+                    picker.type = 'file';
+                    picker.accept = mime;
+                    picker.onchange = () => { uploaded = null; };
+                }
+                const note = line(form, 'span', '');
+                note.setAttribute('role','alert');
+                const save = line(form, 'button', row ? 'Save changes' : label);
+                save.type = 'submit';
+                form.onsubmit = async event => {
+                    event.preventDefault();
+                    if (busy) return;
+                    busy = save.disabled = true;
+                    note.textContent = 'Saving…';
+                    try {
+                        const values = {};
+                        for (const [key,input] of Object.entries(inputs)) {
+                            const v = input.value.trim();
+                            if (input.required && !v) { note.textContent = 'Complete the required fields.'; return; }
+                            values[key] = !v ? null : key === 'due_at' ? new Date(v).toISOString() : input.type === 'number' ? Number(v) : v;
+                        }
+                        const file = picker?.files[0];
+                        if (values.external_url && new URL(values.external_url).protocol !== 'https:') {
+                            note.textContent = 'Use an HTTPS link.'; return;
+                        }
+                        if (table === 'materials' && !values.external_url && !file && !row?.storage_path) {
+                            note.textContent = 'Add a link or a file.'; return;
+                        }
+                        if (table === 'submissions' && !values.answer_text && !file) {
+                            note.textContent = 'Add an answer or a file.'; return;
+                        }
+                        if (file && !uploaded) {
+                            if (!mime.split(',').includes(file.type) || file.size > 20971520) {
+                                note.textContent = 'Unsupported format or file larger than 20 MB.'; return;
+                            }
+                            const prefix = table === 'materials' ? relation.lesson_id : relation.activity_id + '/' + user.id;
+                            const path = prefix + '/' + crypto.randomUUID() + '-' + file.name.replace(/[^a-zA-Z0-9_.-]/g,'_').slice(-96);
+                            const {error} = await db.storage.from(buckets[table]).upload(path,file);
+                            if (error) throw error;
+                            uploaded = path;
+                        }
+                        if (uploaded) values[table === 'materials' ? 'storage_path' : 'file_path'] = uploaded;
+                        if (table === 'materials' && !row) values.material_type = file?.type || 'link';
+                        const request = row ? db.from(table).update(values).eq('id',row.id)
+                            : db.from(table).insert({...relation,...values});
+                        await request.select('id').single().throwOnError();
+                        form.reset();
+                        panel.open = false;
+                        save.hidden = true;
+                        note.textContent = 'Saved.';
+                        await refresh();
+                    } catch { note.textContent = 'Save failed. Check the fields, deadline and permissions.'; }
+                    finally { busy = save.disabled = false; }
+                };
+            }
 
-        if (!valido) {
-            localStorage.removeItem("user_session");
-            return null;
+            function renderLesson(parent, lesson) {
+                const page = section(parent, lesson.title || 'Lesson', 'lesson'+lesson.id);
+                line(page,'p',lesson.description);
+                if (teacher) editor(page,'lessons','Edit lesson',{},lesson);
+                line(page,'h4','Materials');
+                for (const m of lesson.materials.sort(order)) {
+                    const item = line(page,'div','');
+                    line(item,'strong',m.title);
+                    if (m.external_url && /^https:\/\//i.test(m.external_url)) {
+                        const link = line(item,'a','Open resource ↗');
+                        link.href = m.external_url;
+                        link.target = '_blank';
+                        link.rel = 'noopener noreferrer';
+                    }
+                    attachment(item,'materials',m.storage_path);
+                    if (teacher) editor(item,'materials','Edit material',{},m);
+                }
+                if (teacher) editor(page,'materials','Add material',{lesson_id:lesson.id});
+                line(page,'h4','Activities');
+                for (const a of lesson.activities.sort(order)) {
+                    const task = section(page,a.title || 'Activity','task'+a.id);
+                    line(task,'p',a.description);
+                    line(task,'p',a.instructions);
+                    if (a.due_at) line(task,'strong','Due '+date(a.due_at));
+                    if (teacher) editor(task,'activities','Edit activity',{},a);
+                    else if (!profile?.id || profile.role?.toLowerCase() !== 'student') line(task,'p','A student profile is required to submit.');
+                    else if (a.due_at && new Date(a.due_at)<new Date()) line(task,'p','Submissions closed.');
+                    else editor(task,'submissions','Submit answer',{activity_id:a.id,student_id:profile.id});
+                    line(task,'h4',teacher ? 'Submissions' : 'My submissions');
+                    if (!a.submissions.length) line(task,'p','No submissions yet.');
+                    for (const s of a.submissions.sort(order)) {
+                        const item = section(task,(teacher ? 'Student #'+s.student_id+' · ' : '')+date(s.submitted_at || s.created_at),'submission'+s.id);
+                        line(item,'p',s.answer_text);
+                        attachment(item,'submissions',s.file_path);
+                        for (const f of s.feedbacks.sort(order)) {
+                            line(item,'strong','Feedback'+(f.grade == null ? '' : ' · Grade '+f.grade));
+                            line(item,'p',f.comment);
+                            line(item,'p',f.additional_comments);
+                            if (teacher && f.teacher_id === profile.id) editor(item,'feedbacks','Edit feedback',{},f);
+                        }
+                        if (teacher) editor(item,'feedbacks','Add feedback',{submission_id:s.id,teacher_id:profile.id});
+                    }
+                }
+                if (teacher) editor(page,'activities','Add activity',{lesson_id:lesson.id});
+            }
+
+            async function refresh() {
+                status.textContent = 'Loading…';
+                try {
+                    const {data} = await db.from('modules')
+                        .select('*,lessons(*,materials(*),activities(*,submissions(*,feedbacks(*))))')
+                        .eq('course_id',course.id).throwOnError();
+                    const expanded = new Set([...body.querySelectorAll('details[open]')].map(el => el.dataset.key));
+                    const fragment = document.createDocumentFragment();
+                    if (!data.length) line(fragment,'p','No modules published yet.');
+                    for (const m of data.sort(order)) {
+                        const box = section(fragment,m.title || 'Module','module'+m.id);
+                        line(box,'p',m.description);
+                        if (teacher) editor(box,'modules','Edit module',{},m);
+                        for (const lesson of m.lessons.sort(order)) renderLesson(box,lesson);
+                        if (teacher) editor(box,'lessons','Add lesson',{module_id:m.id});
+                    }
+                    if (teacher) editor(fragment,'modules','Add module',{course_id:course.id});
+                    body.replaceChildren(fragment);
+                    for (const el of body.querySelectorAll('details')) el.open = expanded.has(el.dataset.key);
+                    status.textContent = '';
+                } catch {
+                    status.textContent = 'Unable to refresh. Close and reopen Modules & classes to retry.';
+                }
+            }
+            root.ontoggle = () => {
+                if (root.open && !busy) {
+                    busy = true;
+                    refresh().finally(() => { busy = false; });
+                }
+            };
         }
 
-        return user;
-    } catch {
+        for (const course of courses) {
+            const card = document.createElement('article');
+            card.className = 'module-card';
+            list.append(card);
+            line(card, 'h3', course.title || 'Course ' + course.id);
+            line(card, 'p', course.description || '');
+            if (teacher) {
+                const rows = roster.filter(row => row.course_id === course.id);
+                line(card, 'strong', (course.is_active ? 'Active' : 'Inactive') + ' · Enrollments: ' + rows.length);
+                for (const row of rows) line(card, 'p', (row.student_id || 'Unassigned') + ' · ' + (row.status || 'Pending'));
+            }
+            mountCourse(card, course);
+        }
+        if (!teacher) {
+            byId('user-name').textContent = name;
+            byId('user-avatar').textContent = name[0].toUpperCase();
+            byId('link-modules').textContent = 'My courses';
+            byId('link-modules').onclick = e => { e.preventDefault(); list.scrollIntoView(); };
+            byId('link-dashboard').onclick = e => { e.preventDefault(); main.firstChild.scrollIntoView(); };
+        }
+        login.classList.add('hidden');
+        area.classList.remove('hidden');
+        return true;
+    }
+    submit.disabled = false;
+    form.addEventListener('submit', async () => {
+        if (submit.disabled) return;
+        submit.disabled = true;
+        message.textContent = 'Signing in…';
         try {
-            localStorage.removeItem("user_session");
+            const {data, error} = await db.auth.signInWithPassword({
+                email: byId('email').value.trim(), password: byId('pass').value
+            });
+            if (error) {
+                message.textContent = 'Unable to sign in. Check your email and password.';
+            } else if (!await dashboard(data.user)) {
+                await db.auth.signOut({scope:'local'});
+                message.textContent = 'Please use the ' + (teacherPage ? 'student' : 'teacher') + ' portal.';
+            } else message.textContent = '';
         } catch {
-            // O navegador também pode bloquear o armazenamento.
-        }
-
-        return null;
-    }
-}
-
-    if (sessionUser) {
-        validarAcessoPagina(sessionUser, currentPage);
-    } else {
-        exibirTelaLogin();
-    }
-
-    // Inicializar manipuladores de eventos
-    configurarFormularioLogin();
-    configurarLogout();
-    configurarNavegacaoAbas();
-});
-
-// 1. Controle de Login e Redirecionamento
-function configurarFormularioLogin() {
-    const formLogin = document.getElementById("form-login");
-    if (!formLogin) return;
-
-    formLogin.addEventListener("submit", (e) => {
-        e.preventDefault();
-
-        // Correção de seletor: no HTML do professor o label compartilha o ID 'pass'
-        const emailInput = document.getElementById("email").value;
-        const passInput = formLogin.querySelector("input[type='password']").value;
-
-        // Autenticação
-        const user = USERS_DB.find(u => u.email === emailInput && u.pass === passInput);
-
-        if (user) {
-            // Salva a sessão no navegador
-            localStorage.setItem("user_session", JSON.stringify(user));
-
-            // Redireciona com base no perfil (Role)
-            if (user.role === "student") {
-                window.location.href = "portalaluno.html";
-            } else if (user.role === "teacher") {
-                window.location.href = "portalprof.html";
-            }
-        } else {
-            alert("E-mail ou senha incorretos.");
+            reset();
+            message.textContent = 'Unable to load your portal. Please try again.';
+            await db.auth.signOut({scope:'local'}).catch(() => {});
+        } finally {
+            byId('pass').value = '';
+            submit.disabled = false;
         }
     });
 }
-
-// 2. Proteção de Rotas (Guarda de Acesso)
-function validarAcessoPagina(user, currentPage) {
-    const isAlunoPage = currentPage.includes("portalaluno.html");
-    const isProfPage = currentPage.includes("portalprof.html");
-
-    // Impede o aluno de acessar a página do professor via URL
-    if (isAlunoPage && user.role !== "student") {
-        alert("Acesso negado. Redirecionando para o painel administrativo.");
-        window.location.href = "portalprof.html";
-        return;
-    }
-
-    // Impede o professor de acessar a página do aluno via URL
-    if (isProfPage && user.role !== "teacher") {
-        alert("Acesso negado. Redirecionando para o portal do aluno.");
-        window.location.href = "portalaluno.html";
-        return;
-    }
-
-    // Oculta tela de login e exibe o sistema
-    exibirAreaRestrita(user);
-}
-
-// 3. Exibição e Inicialização dos Dados do Usuário
-function exibirAreaRestrita(user) {
-    const telaLogin = document.getElementById("tela-login");
-    const restrictArea = document.getElementById("restrict-area");
-
-    if (telaLogin) telaLogin.classList.add("hidden");
-    if (restrictArea) restrictArea.classList.remove("hidden");
-
-    // Preenche informações do usuário na barra lateral (se existirem na tela)
-    const userNameElem = document.getElementById("user-name");
-    const userRoleElem = document.getElementById("user-role");
-    const userAvatarElem = document.getElementById("user-avatar");
-
-    if (userNameElem) userNameElem.textContent = user.name;
-    if (userRoleElem) userRoleElem.textContent = user.role === "teacher" ? "Teacher / Admin" : "Student";
-    if (userAvatarElem) userAvatarElem.textContent = user.name.charAt(0).toUpperCase();
-}
-
-function exibirTelaLogin() {
-    const telaLogin = document.getElementById("tela-login");
-    const restrictArea = document.getElementById("restrict-area");
-
-    if (telaLogin) telaLogin.classList.remove("hidden");
-    if (restrictArea) restrictArea.classList.add("hidden");
-}
-
-// 4. Encerrar Sessão (Logout)
-function configurarLogout() {
-    const btnLogout = document.getElementById("btn-logout");
-    if (btnLogout) {
-        btnLogout.addEventListener("click", () => {
-            localStorage.removeItem("user_session");
-            location.reload();
-        });
-    }
-}
-
-// 5. Navegação por Abas (Exclusivo da visão do aluno)
-function configurarNavegacaoAbas() {
-    const abas = [
-        {
-            link: document.getElementById("link-dashboard"),
-            painel: document.getElementById("aba-dashboard")
-        },
-        {
-            link: document.getElementById("link-modules"),
-            painel: document.getElementById("aba-modules")
-        }
-    ];
-
-    if (abas.some(aba => !aba.link || !aba.painel)) return;
-
-    function selecionarAba(indice) {
-        abas.forEach((aba, i) => {
-            const selecionada = i === indice;
-
-            aba.link.classList.toggle("active", selecionada);
-            aba.painel.classList.toggle("hidden", !selecionada);
-
-            if (selecionada) {
-                aba.link.setAttribute("aria-current", "page");
-            } else {
-                aba.link.removeAttribute("aria-current");
-            }
-        });
-    }
-
-    abas.forEach((aba, indice) => {
-        aba.link.addEventListener("click", event => {
-            event.preventDefault();
-            selecionarAba(indice);
-        });
-    });
-
-    selecionarAba(0);
-}
+start().catch(() => { message.textContent = 'Unable to connect. Reload the page to try again.'; });
