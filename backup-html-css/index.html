@@ -3,17 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teacher Giu | Inglês, Convesação e TOEFL ITP</title>
+    <title>Teacher Giu | Inglês, Conversação e TOEFL ITP</title>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
+    <link rel="icon" href="favicon.ico" type="image/x-icon">
     <link rel="stylesheet" href="style.css">
+    <style>
+        .navbar { gap: 12px; flex-wrap: wrap; }
+        .nav-links { flex-wrap: wrap; }
+        .hero-image img { width: 90%; height: 90%; object-fit: contain; }
+        .about-image img { width: 100%; height: 100%; object-fit: contain; }
+        .logo { font-size: 1.15rem; }
+        .nav-links a { white-space: nowrap; }
+        .hero-content, .hero-image { min-width: 0; }
+        @media (max-width: 768px) {
+            .nav-links { display: flex; gap: 12px; }
+            .nav-links li:not(.portal) { display: none; }
+            .navbar { position: static; }
+            .logo img { height: 56px; }
+            .btn-nav { display: inline-block; }
+            .hero-image { margin-top: 26px; }
+        }
+    </style>
 </head>
 
 <body>
 
     <nav class="navbar">
-        <div class="logo"><img src="imagens/logotechergiu.png" alt="">Teacher Giulia Bittencourt</div>
+        <div class="logo"><img src="imagens/logotechergiu.png" alt="Teacher Giu">Teacher Giulia Bittencourt</div>
         <ul class="nav-links">
             <li><a href="#home">Home</a></li>
             <li><a href="#habilidades">Habilidades</a></li>
@@ -21,7 +38,8 @@
             <li><a href="#depoimentos">Depoimentos</a></li>
             <li><a href="#contato" class="btn-nav">Quero ser Fluente</a></li>
             <!--<li><a href="https://teachergiu-recap.giu55.chatgpt.site/" target="_blank" class="btn-nav">Handout do Aluno</a></li> -->
-            <li><a href="portalaluno.html" target="_blank" class="btn-nav">Área do Aluno</a></li>
+            <li class="portal"><a href="portalprof.html" class="btn-nav">Professora</a></li>
+            <li class="portal"><a href="portalaluno.html" target="_blank" class="btn-nav">Área do Aluno</a></li>
             <li><a href="#" class="link" id="botao-tema"><i class="fa-solid fa-moon"></i></a></li>
         </ul>
     </nav>
@@ -34,7 +52,7 @@
         </div>
         <div class="hero-image">
             <div class="avatar-placeholder">
-                <i class="fa-solid fa-graduation-cap"></i>
+                <img src="imagens/teachergiu-logo.png" alt="Teacher Giu">
             </div>
         </div>
     </header>
@@ -61,11 +79,11 @@
 
     <section id="sobre" class="about">
         <div class="about-image">
-            <p><img src="" alt=""></p>
+            <img src="imagens/giuimagecol.png" alt="Giulia Bittencourt">
         </div>
         <div class="about-content">
             <h2 style="color: var(--primary-blue); margin-bottom: 20px; font-size: 2.2rem;">Quem é a Teacher Giu?</h2>
-            <p>Olá! Eu sou a Giula Bittencourt, mentora de inglês desde 2020!</p>
+            <p>Olá! Eu sou a Giulia Bittencourt, mentora de inglês desde 2020!</p>
             <p> Especializada em guiar profissionais e estudantes a alcançarem a comunicação assertiva e a aprovação em exames acadêmicos.</p>
             <p>Minha metodologia foca no aprendizado prático e humanizado. Acredito que aprender inglês não precisa ser um processo rígido, mas sim uma jornada prazerosa de descoberta e expansão de oportunidades.</p>
         </div>
