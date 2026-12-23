@@ -44,8 +44,8 @@ async function start() {
         const teacher = ['teacher','admin'].includes(profile?.role?.toLowerCase());
         if (teacher !== teacherPage) return false;
 
-        let query = db.from('courses').select('id,ttile,description,is_active').order('id');
-        if (teacher) query = query.eq('user_id', user.id);
+        let query = db.from('courses').select('id,title,description,is_active').order('id');
+        if (teacher) query = query.eq('teacher_id', user.id);
         const {data: courses} = await query.throwOnError();
         const {data: roster} = teacher && courses.length
             ? await db.from('enrollments').select('course_id,student_id,status')
@@ -63,7 +63,7 @@ async function start() {
             const card = document.createElement('article');
             card.className = 'module-card';
             list.append(card);
-            line(card, 'h3', course.ttile || 'Course ' + course.id);
+            line(card, 'h3', course.title || 'Course ' + course.id);
             line(card, 'p', course.description || '');
             if (teacher) {
                 const rows = roster.filter(row => row.course_id === course.id);
