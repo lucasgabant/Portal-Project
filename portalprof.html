@@ -38,52 +38,44 @@
         </div>
     </div>
 
-    <div id="restrict-area" class="app-container hidden">
+    <div id="restrict-area" class="app-container hidden instructor">
         
         <aside class="sidebar">
-            <div class="sidebar-brand">
-                <i class="fa-solid fa-graduation-cap"></i>
-                <span>Teacher Giu</span>
-                <button id="btn-logout" class="btn-portal">Logout</button>
+            <div class="sidebar-brand">Teacher Giu</div>
+            <div class="user-profile">
+                <div class="avatar-circle" id="teacher-avatar"></div>
+                <div><strong id="teacher-name"></strong><small>Instructor</small></div>
             </div>
+            <nav class="sidebar-menu" aria-label="Instructor">
+                <button class="menu-item active" id="course-tab" aria-controls="course-list" aria-current="page">
+                    <i class="fa-solid fa-book-open" aria-hidden="true"></i> My Courses and Enrollments
+                </button>
+                <button class="menu-item" id="create-tab" aria-controls="course-editor">
+                    <span aria-hidden="true">＋</span> New Course
+                </button>
+            </nav>
+            <button id="btn-logout" class="btn-logout">Logout</button>
         </aside>
-
-        <main class="main-content">
-            <section>
-                <header class="section-header">
-                    <h1>Student Management</h1>
-                    <p>Insert and manage student information</p>
-                </header>
-                <div class="admin-panel">
-                    <table class ="student-list">
-                        <thead>
-                            <tr>
-                                <th>Name</th>
-                                <th>Email</th>
-                                <th>Role</th>
-                                <th>Status</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td>John Doe</td>
-                                <td>john.doe@email.com</td>
-                                <td>Student</td>
-                                <td>Active</td>
-                                <td>
-                                    <button class="btn-action btn-edit">Edit</button>
-                                    <button class="btn-action btn-delete">Delete</button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <button class="btn-portal" id="btn-add-student"> + Add Student</button>
-                </div>
-            </section>
-        </main>
+        <main class="main-content"></main>
     </div>
 
+    <template id="new-course-template">
+        <section id="course-editor" hidden>
+            <h1>New Course</h1>
+            <form class="module-card" id="course-form">
+                <label for="course-title">Course title</label>
+                <input id="course-title" name="title" required placeholder="e.g. English for beginners">
+                <label for="course-description">Description (optional)</label>
+                <textarea id="course-description" name="description" rows="5"></textarea>
+                <p>New courses are active. Only enrolled students can access the content.</p>
+                <p role="alert"></p>
+                <div class="course-actions">
+                    <button type="submit" class="course-primary">Create Course</button>
+                    <button type="button" id="cancel-course">Cancel</button>
+                </div>
+            </form>
+        </section>
+    </template>
     <script src="portal.js"></script>
 </body>
 </html>

@@ -317,3 +317,45 @@ body {
     cursor: pointer;
     font-weight: 600;
 }
+
+/* Instructor navigation and course creation */
+.instructor { background: #f3f6fa; }
+.instructor .sidebar { overflow-y: auto; }
+.instructor small { display: block; color: #bfdaef; }
+.instructor .menu-item {
+    color: white; background: transparent; text-align: left; border: 0;
+    font-size: 15px; font-weight: 600; cursor: pointer; line-height: 1.45;
+}
+.instructor .menu-item:hover { background: #2a5183; }
+.instructor .menu-item.active { background: var(--accent-teal); color: #103457; }
+.instructor .btn-logout { color: white; padding: 12px; text-align: left; }
+.instructor .main-content { overflow-wrap: anywhere; }
+.instructor h1 { color: var(--primary-blue); font-size: clamp(22px, 2vw, 32px); }
+.instructor .course-heading, .course-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.instructor .course-heading { justify-content: space-between; }
+.instructor .module-card { border: 1px solid #dce5ee; }
+.instructor .module-card > p { margin: 8px 0; color: #425772; }
+.instructor #course-list > [role=status]:not(:empty) { margin: 18px 0; color: #176259; }
+.instructor .course-primary, #cancel-course {
+    cursor: pointer; font: inherit; border: 0; padding: 12px 18px;
+    border-radius: 8px; background: var(--primary-blue); color: white;
+}
+#cancel-course { background: #edf2f7; color: #16365a; }
+#course-form { display: grid; gap: 12px; max-width: 680px; }
+#course-form label { color: var(--primary-blue); font-weight: 600; }
+#course-form input, #course-form textarea {
+    font: inherit; width: 100%; min-width: 0; padding: 12px;
+    border: 1px solid #98adc2; border-radius: 6px; resize: vertical;
+}
+#course-form [role=alert] { color: #9d2424; }
+#course-form [role=alert]:empty { display: none; }
+#course-form button:disabled { opacity: .65; cursor: wait; }
+@media (max-width: 760px) {
+    .instructor .sidebar { position: static; width: 100%; height: auto; padding: 16px; }
+    .instructor .sidebar-brand, .instructor .user-profile { margin-bottom: 10px; }
+    .instructor .user-profile { padding-bottom: 10px; }
+    .instructor.app-container { flex-direction: column; }
+    .instructor .main-content { width: 100%; padding: 16px; margin: 0; }
+    .instructor .module-card { padding: 14px; }
+    #course-form { grid-template-columns: minmax(0,1fr); }
+}

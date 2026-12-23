@@ -71,11 +71,17 @@ async function start() {
 
         main.replaceChildren();
         const name = profile?.user_name || user.email;
-        line(main, 'h1', 'Welcome, ' + name);
+        if (!teacher) line(main, 'h1', 'Welcome, ' + name);
         const list = document.createElement('section');
         main.append(list);
-        line(list, 'h2', teacher ? 'My courses and enrollments' : 'My courses');
-        if (!courses.length) line(list, 'p', teacher ? 'No courses assigned.' : 'No active enrollments.');
+        list.id = 'course-list';
+        const header = line(list, 'header', '');
+        header.className = 'course-heading';
+        line(header, teacher ? 'h1' : 'h2', teacher ? 'My Courses and Enrollments' : 'My courses');
+        const notice = line(list, 'p', '');
+        notice.setAttribute('role','status');
+        if (!courses.length) notice.textContent = teacher ? 'Create your first course to start adding lessons.' : 'No active enrollments.';
+        const cards = line(list, 'div', '');
         function mountCourse(card, course) {
             const section = (parent, label, key) => {
                 const box = line(parent, 'details', '');
@@ -278,10 +284,11 @@ async function start() {
             };
         }
 
-        for (const course of courses) {
+        function renderCourse(course, first = false) {
             const card = document.createElement('article');
             card.className = 'module-card';
-            list.append(card);
+            if (first) cards.prepend(card);
+            else cards.append(card);
             line(card, 'h3', course.title || 'Course ' + course.id);
             line(card, 'p', course.description || '');
             if (teacher) {
@@ -291,7 +298,69 @@ async function start() {
             }
             mountCourse(card, course);
         }
-        if (!teacher) {
+        for (const course of courses) renderCourse(course);
+        if (teacher) {
+            byId('teacher-name').textContent = name;
+            byId('teacher-avatar').textContent = name[0].toUpperCase();
+            main.append(byId('new-course-template').content.cloneNode(true));
+            const editor = byId('course-editor');
+            const courseForm = byId('course-form');
+            const title = byId('course-title');
+            const error = courseForm.querySelector('[role=alert]');
+            const create = courseForm.querySelector('[type=submit]');
+            const cancel = byId('cancel-course');
+            const open = line(header, 'button', '+ New Course');
+            open.className = 'course-primary';
+            const tabs = [byId('course-tab'), byId('create-tab')];
+            function showEditor(editing) {
+                list.hidden = editing;
+                editor.hidden = !editing;
+                tabs.forEach((tab, i) => {
+                    const current = i === Number(editing);
+                    tab.classList.toggle('active', current);
+                    if (current) tab.setAttribute('aria-current','page');
+                    else tab.removeAttribute('aria-current');
+                });
+                window.scrollTo(0,0);
+                if (editing) title.focus();
+            }
+            tabs[0].onclick = () => showEditor(false);
+            open.onclick = tabs[1].onclick = () => showEditor(true);
+            cancel.onclick = () => {
+                courseForm.reset();
+                error.textContent = '';
+                showEditor(false);
+            };
+            courseForm.onsubmit = async event => {
+                event.preventDefault();
+                if (create.disabled) return;
+                const value = title.value.trim();
+                if (!value) {
+                    error.textContent = 'Enter a course title.';
+                    title.focus();
+                    return;
+                }
+                error.textContent = '';
+                create.disabled = cancel.disabled = true;
+                create.textContent = 'Creating…';
+                try {
+                    const {data} = await db.from('courses').insert({
+                        teacher_id: user.id, title: value, is_active: true,
+                        description: byId('course-description').value.trim() || null
+                    }).select('id,title,description,is_active').single().throwOnError();
+                    if (!courseForm.isConnected) return;
+                    renderCourse(data, true);
+                    courseForm.reset();
+                    notice.textContent = 'Course created: ' + data.title;
+                    showEditor(false);
+                } catch {
+                    error.textContent = 'Could not confirm creation. Check your courses and connection before retrying.';
+                } finally {
+                    create.disabled = cancel.disabled = false;
+                    create.textContent = 'Create Course';
+                }
+            };
+        } else {
             byId('user-name').textContent = name;
             byId('user-avatar').textContent = name[0].toUpperCase();
             byId('link-modules').textContent = 'My courses';
