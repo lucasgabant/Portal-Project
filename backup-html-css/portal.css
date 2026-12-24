@@ -469,3 +469,37 @@ body {
     .login-card { padding:40px 24px 24px; }
     .login-logo { max-width:calc(100% - 60px); object-fit:contain; }
 }
+
+/* Student directory and course-specific enrollment actions */
+.roster-heading, .enrollment-row, .roster-actions {
+    display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px;
+}
+.roster-heading { justify-content:space-between; }
+#student-directory button { font-size:14px; padding:6px 0; }
+.enrollment-row { padding:12px 14px; background:#f1f6fb; border-radius:10px; margin:10px 0; }
+.enrollment-row > span:first-child { flex:1 1 180px; min-width:0; font-weight:600; }
+.enrollment-status { font-size:13px; font-weight:600; padding:4px 10px; border-radius:16px; background:#dae2eb; color:#334761; }
+.enrollment-status[data-status=active] { background:#c6f4e6; color:#105548; }
+.enrollment-status[data-status=pending] { background:#ffedbc; color:#75460a; }
+.enrollment-status[data-status=completed] { background:#d4e5ff; color:#214e89; }
+#student-directory button.remove-course, .roster-dialog [role=alert] { color:#aa293a; }
+.roster-dialog {
+    width:min(460px,94vw); max-height:90dvh; margin:auto; padding:24px;
+    border:1px solid #ccd9e6; border-radius:16px; color:#183857; background:white; overflow-wrap:anywhere;
+}
+.roster-dialog::backdrop { background:#0a1b32a8; }
+.roster-dialog form { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; }
+.roster-dialog h2 { font-size:21px; }
+.roster-dialog p { font-size:14px; }
+.roster-dialog p:empty { display:none; }
+.roster-dialog input,.roster-dialog select {
+    width:100%; margin-top:6px; padding:10px; border:1px solid #849cb3; border-radius:7px; font:inherit;
+}
+.roster-actions { justify-content:flex-end; }
+.roster-actions button { font:inherit; border:none; border-radius:8px; padding:10px 14px; cursor:pointer; }
+.roster-actions button:disabled { opacity:.6; cursor:wait; }
+.roster-actions .danger { background:#a82036; color:white; }
+[data-theme=dark] .enrollment-row { background:var(--raised); }
+[data-theme=dark] .roster-dialog { background:var(--panel); border-color:var(--line); color:var(--ink); }
+[data-theme=dark] #student-directory button.remove-course, [data-theme=dark] .roster-dialog [role=alert] { color:var(--error); }
+[data-theme=dark] .roster-dialog :is(input,select) { background:var(--night); color:var(--ink); }
