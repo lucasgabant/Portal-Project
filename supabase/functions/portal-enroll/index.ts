@@ -1,0 +1,53 @@
+import { createClient } from 'npm:@supabase/supabase-js@2.49.4'
+
+const headers = {
+  'Access-Control-Allow-Origin': 'https://lucasgabant.github.io',
+  'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Cache-Control': 'no-store'
+}
+const reply = (data: object, status = 200) => Response.json(data, { headers, status })
+
+Deno.serve(async req => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers })
+  if (req.method !== 'POST') return reply({error:'POST required'},405)
+  try {
+    const token = req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1]
+    if (!token) return reply({error:'Sign in again.'},401)
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
+      {auth:{persistSession:false,autoRefreshToken:false}})
+    const {data:{user},error} = await admin.auth.getUser(token)
+    if (error || !user) return reply({error:'Sign in again.'},401)
+    const input = await req.json()
+    const address = String(input.email || '').trim().toLowerCase()
+    const name = String(input.name || '').trim()
+    const course_ids = input.courses
+    if (!Array.isArray(course_ids) || !course_ids.length || course_ids.length>100 ||
+      !course_ids.every(Number.isSafeInteger) || address.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || name.length>150)
+      return reply({error:'Check the email and selected courses.'},400)
+    const args = {actor:user.id,address,course_ids}
+    const lookup = await admin.rpc('portal_enrollment_target',args)
+    if (lookup.error) return reply({error:'Check the account type and course permissions.'},403)
+    let student = lookup.data
+    let invite: string | undefined
+    if (!student) {
+      if (!name) return reply({error:'Enter the full name to register a new student.'},400)
+      const result = await admin.auth.admin.generateLink({type:'invite',email:address,options:{data:{name}}})
+      if (result.error || !result.data.properties.hashed_token)
+        return reply({error:'Unable to create the invitation. Check the email and try again.'},409)
+      student = result.data.user.id
+      invite = result.data.properties.hashed_token
+    }
+    const saved = await admin.rpc('portal_enroll',{...args,student,full_name:invite ? name : null})
+    if (saved.error) {
+      if (invite) {
+        const check = await admin.from('users').select('id').eq('user_id',student).maybeSingle()
+        if (!check.error && !check.data) await admin.auth.admin.deleteUser(student)
+      }
+      return reply({error:'Could not save the enrollment. Refresh and check the course list.'},409)
+    }
+    return reply({student,invite})
+  } catch {
+    return reply({error:'Unable to confirm registration. Check your students before retrying.'},500)
+  }
+})

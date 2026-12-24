@@ -359,3 +359,24 @@ body {
     .instructor .module-card { padding: 14px; }
     #course-form { grid-template-columns: minmax(0,1fr); }
 }
+
+#students-panel { max-width: 860px; }
+#student-form, #student-result:not([hidden]) { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+#student-form h2, #class-roster h2 { color:var(--primary-blue); font-size:20px; }
+#student-form label, #student-form legend { font-weight:600; color:var(--primary-blue); }
+#student-form input:not([type=checkbox]), #student-result input {
+    width:100%; padding:12px; font:inherit; border:1px solid #98adc2; border-radius:6px;
+}
+#student-form fieldset { min-width:0; border:0; margin:10px 0; }
+#course-options { max-height:240px; overflow:auto; margin-top:8px; }
+#course-options label { display:flex; align-items:center; gap:12px; padding:10px; cursor:pointer; font-weight:400; }
+#course-options label:has(:checked) { background:#e1faf5; border-radius:6px; }
+#course-options input { width:18px; height:18px; flex:none; accent-color:#145c56; }
+#student-form button, #student-result button { justify-self:start; }
+#student-form button:disabled { opacity:.55; cursor:wait; }
+#student-form #student-error { color:#9d2424; }
+#student-error:empty { display:none; }
+#student-result { background:#e1faf5; color:#10534f; padding:18px; margin-top:16px; border-radius:10px; }
+#student-directory article { padding:16px 0; border-bottom:1px solid #dce5ee; }
+#student-directory p { margin:6px 0; }
+#student-directory button { background:none; border:0; color:#145c56; font:inherit; text-decoration:underline; cursor:pointer; }
