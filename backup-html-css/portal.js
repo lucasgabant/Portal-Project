@@ -452,16 +452,125 @@ async function start() {
             };
         }
 
+        let refreshCourseDirectory;
+        function attachCourseActions(card, course, heading, description, count) {
+            const tools = line(card,'div','');
+            tools.className = 'course-tools';
+            const edit = line(tools,'button','Edit course');
+            const toggle = line(tools,'button','');
+            const remove = line(tools,'button','Delete course');
+            remove.className = 'remove';
+            function syncCard() {
+                heading.textContent = course.title || 'Course ' + course.id;
+                description.textContent = course.description || '';
+                count.textContent = (course.is_active ? 'Active' : 'Inactive') + ' · Enrollments: ' +
+                    roster.filter(r => r.course_id === course.id).length;
+                toggle.textContent = course.is_active ? 'Deactivate' : 'Activate';
+                tools.setAttribute('aria-label','Manage ' + heading.textContent);
+                tools.setAttribute('role','group');
+            }
+            syncCard();
+            edit.onclick = () => manage('edit');
+            toggle.onclick = () => manage('toggle');
+            remove.onclick = () => manage('delete');
+            function manage(action) {
+                const editing = action === 'edit', deleting = action === 'delete';
+                const verb = deleting ? 'Delete' : course.is_active ? 'Deactivate' : 'Activate';
+                const popup = line(area,'dialog','');
+                popup.className = 'roster-dialog course-dialog';
+                const form = line(popup,'form','');
+                line(form,'h2',editing ? 'Edit course' : verb + ' course?').id = 'course-action-title';
+                popup.setAttribute('aria-labelledby','course-action-title');
+                let title, details;
+                if (editing) {
+                    title = line(line(form,'label','Course title'),'input','');
+                    title.required = true;
+                    title.value = course.title || '';
+                    details = line(line(form,'label','Description (optional)'),'textarea','');
+                    details.rows = 5;
+                    details.value = course.description || '';
+                } else {
+                    line(form,'strong',heading.textContent);
+                    line(form,'p',deleting
+                        ? 'Deletion is permanent. Only courses without modules or enrollments can be deleted. To keep the records, deactivate the course instead.'
+                        : course.is_active
+                            ? 'Students will lose access until you reactivate the course. All content and enrollments will be kept.'
+                            : 'Students with an active enrollment will regain access to all course content.');
+                }
+                const error = line(form,'p','');
+                error.setAttribute('role','alert');
+                const actions = line(form,'div','');
+                actions.className = 'roster-actions';
+                const cancel = line(actions,'button','Cancel');
+                cancel.type = 'button';
+                cancel.onclick = () => popup.close();
+                const confirm = line(actions,'button',editing ? 'Save changes' : verb + ' course');
+                confirm.type = 'submit';
+                confirm.className = deleting ? 'danger' : 'course-primary';
+                popup.onclose = () => popup.remove();
+                popup.oncancel = e => { if (confirm.disabled) e.preventDefault(); };
+                form.onsubmit = async e => {
+                    e.preventDefault();
+                    if (confirm.disabled) return;
+                    if (editing && !title.value.trim()) {
+                        error.textContent = 'Enter a course title.';
+                        title.focus();
+                        return;
+                    }
+                    const table = db.from('courses');
+                    const update = editing
+                        ? {title:title.value.trim(),description:details.value.trim() || null}
+                        : {is_active:!course.is_active};
+                    let request = (deleting ? table.delete() : table.update(update))
+                        .eq('id',course.id).eq('teacher_id',user.id);
+                    // Check the previous state without putting a long description in the URL.
+                    for (const key of ['title','is_active']) {
+                        request = course[key] == null ? request.is(key,null) : request.eq(key,course[key]);
+                    }
+                    confirm.disabled = cancel.disabled = true;
+                    error.textContent = '';
+                    let saved;
+                    try {
+                        const response = await request.select('id,title,description,is_active').single().throwOnError();
+                        saved = response.data;
+                    } catch (err) {
+                        error.textContent = err.code === '23503'
+                            ? 'This course has enrollments or modules. Deactivate it to keep its records.'
+                            : 'Could not confirm this change. Refresh the course list before trying again.';
+                        confirm.disabled = cancel.disabled = false;
+                        return;
+                    }
+                    popup.close();
+                    if (!card.isConnected) return;
+                    if (deleting) {
+                        courses.splice(courses.indexOf(course),1);
+                        card.remove();
+                        notice.textContent = 'Course deleted: ' + heading.textContent;
+                        notice.tabIndex = -1;
+                        notice.focus();
+                    } else {
+                        Object.assign(course,saved);
+                        syncCard();
+                        notice.textContent = (editing ? 'Course updated: ' : course.is_active
+                            ? 'Course activated: ' : 'Course deactivated: ') + heading.textContent;
+                    }
+                    refreshCourseDirectory();
+                };
+                popup.showModal();
+                (editing ? title : cancel).focus();
+            }
+        }
         function renderCourse(course, first = false) {
             const card = document.createElement('article');
             card.className = 'module-card';
             if (first) cards.prepend(card);
             else cards.append(card);
-            line(card, 'h3', course.title || 'Course ' + course.id);
-            line(card, 'p', course.description || '');
+            const heading = line(card, 'h3', course.title || 'Course ' + course.id);
+            const description = line(card, 'p', course.description || '');
             if (teacher) {
                 const rows = roster.filter(row => row.course_id === course.id);
-                line(card, 'strong', (course.is_active ? 'Active' : 'Inactive') + ' · Enrollments: ' + rows.length);
+                const count = line(card, 'strong', '');
+                attachCourseActions(card, course, heading, description, count);
                 for (const row of rows) line(card, 'p', (students.find(p=>p.user_id===row.student_id)?.user_name || 'Student') + ' · ' + (row.status || 'Pending'));
             }
             mountCourse(card, course);
@@ -660,8 +769,13 @@ async function start() {
                 } else line(result,'p','The existing student can sign in with their current password.');
                 result.focus();
             }
-            drawOptions();
-            drawDirectory();
+            refreshCourseDirectory = () => {
+                const selected = new Set(Array.from(options.querySelectorAll(':checked'), input => input.value));
+                drawOptions();
+                for (const input of options.querySelectorAll('input')) input.checked = selected.has(input.value);
+                drawDirectory();
+            };
+            refreshCourseDirectory();
             enrollment.onsubmit = async e => {
                 e.preventDefault();
                 if (save.disabled) return;
