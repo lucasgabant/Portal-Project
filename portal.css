@@ -522,3 +522,11 @@ body {
 [data-theme=dark] .course-tools .remove { color:var(--error); background:#412635; border-color:#9e5163; }
 [data-theme=dark] .course-tools .remove:hover { background:#613146; }
 [data-theme=dark] .course-dialog textarea { background:var(--night); color:var(--ink); }
+
+.learning summary .content-status { display:inline-block; margin-left:10px; vertical-align:middle; }
+.learning .content-tools { margin:6px 0 12px; }
+.learning .content-tools button { margin:0; }
+[data-theme=dark] .learning .content-tools .remove { color:var(--error); background:#412635; }
+.roster-dialog > strong { display:block; margin:12px 0; }
+.roster-dialog > .roster-actions { margin-top:18px; }
+.enrollment-status[data-status=inactive] { color:#8c243e; background:#ffe1e6; }
