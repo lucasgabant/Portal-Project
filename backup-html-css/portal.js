@@ -139,7 +139,38 @@ async function start() {
                 : 'If your account is eligible, check your inbox and spam folder for a reset link.';
         } catch { message.textContent = 'Connection failed. Try again.'; }
     }
+    const blockedMessage = 'Your portal access is inactive. Contact your instructor.';
+    let stopWatching = () => {};
+    function watchAccess(user) {
+        stopWatching();
+        let stopped = false, checking = false;
+        async function verify() {
+            if (stopped || checking || document.hidden) return;
+            checking = true;
+            try {
+                const {data, error} = await db.from('users').select('portal_enabled')
+                    .eq('user_id',user.id).maybeSingle();
+                if (stopped || error || data?.portal_enabled) return;
+                reset();
+                message.textContent = blockedMessage;
+                await db.auth.signOut({scope:'local'});
+            } catch {
+                // The database still enforces access if the browser is offline.
+            } finally { checking = false; }
+        }
+        const timer = setInterval(verify,30000);
+        document.addEventListener('visibilitychange',verify);
+        window.addEventListener('focus',verify);
+        stopWatching = () => {
+            stopped = true;
+            clearInterval(timer);
+            document.removeEventListener('visibilitychange',verify);
+            window.removeEventListener('focus',verify);
+        };
+    }
     function reset() {
+        stopWatching();
+        area.querySelectorAll('dialog').forEach(dialog => dialog.remove());
         area.classList.add('hidden');
         login.classList.remove('hidden');
         main.replaceChildren();
@@ -217,8 +248,9 @@ async function start() {
         };
     }
     async function dashboard(user) {
-        const {data: profile} = await db.from('users').select('id,user_name,role')
+        const {data: profile} = await db.from('users').select('id,user_name,role,portal_enabled')
             .eq('user_id', user.id).maybeSingle().throwOnError();
+        if (!profile || !profile.portal_enabled) throw new Error(blockedMessage);
         const teacher = ['teacher','admin'].includes(profile?.role?.toLowerCase());
         if (teacher !== teacherPage) return false;
 
@@ -230,7 +262,7 @@ async function start() {
             if (!teacher || !courses.length) return;
             const rows = await db.from('enrollments').select('id,course_id,student_id,status')
                 .in('course_id', courses.map(c => c.id)).order('course_id').throwOnError();
-            const profiles = await db.from('users').select('id,user_id,user_name,email,contact_email')
+            const profiles = await db.from('users').select('id,user_id,user_name,email,contact_email,portal_enabled')
                 .neq('user_id',user.id).order('user_name').throwOnError();
             roster = rows.data;
             students = profiles.data.filter(p => roster.some(r => r.student_id === p.user_id));
@@ -374,8 +406,77 @@ async function start() {
                 };
             }
 
-            function renderLesson(parent, lesson) {
+            function visibilityControls(box, table, row, parentActive) {
+                const moduleRow = table === 'modules';
+                const kind = moduleRow ? 'module' : 'lesson';
+                const label = row.title || kind + ' #' + row.id;
+                const summary = box.querySelector('summary');
+                const badge = line(summary,'span',row.is_active ? 'Active' : 'Inactive');
+                badge.className = 'enrollment-status content-status';
+                badge.dataset.status = row.is_active ? 'active' : 'inactive';
+                if (row.is_active && !parentActive) {
+                    line(box,'p','Hidden from students because the course or module is inactive.');
+                }
+                const tools = line(box,'div','');
+                tools.className = 'course-tools content-tools';
+                const toggle = line(tools,'button',row.is_active ? 'Deactivate' : 'Activate');
+                const remove = line(tools,'button','Delete ' + kind);
+                remove.className = 'remove';
+                toggle.onclick = () => confirmAction(false);
+                remove.onclick = () => confirmAction(true);
+
+                function confirmAction(deleting) {
+                    if (busy) return;
+                    const verb = deleting ? 'Delete' : toggle.textContent;
+                    const dependencies = moduleRow ? 'lessons' : 'materials or activities';
+                    const dialog = line(area,'dialog','');
+                    dialog.className = 'roster-dialog';
+                    line(dialog,'h2',verb + ' ' + kind + '?').id = 'content-action-title';
+                    dialog.setAttribute('aria-labelledby','content-action-title');
+                    line(dialog,'strong',label);
+                    line(dialog,'p',deleting
+                        ? 'Deletion is permanent. Only an empty ' + kind + ' can be deleted. Deactivate it to preserve its content.'
+                        : row.is_active
+                            ? 'Students will lose access to this ' + kind + ' and everything inside it. All work is preserved.'
+                            : parentActive ? 'Students with active access will see this ' + kind + ' again.'
+                                : 'This ' + kind + ' will stay hidden until its parent is active.');
+                    const error = line(dialog,'p','');
+                    error.setAttribute('role','alert');
+                    const actions = line(dialog,'div','');
+                    actions.className = 'roster-actions';
+                    const cancel = line(actions,'button','Cancel');
+                    const confirm = line(actions,'button',verb + ' ' + kind);
+                    confirm.className = deleting ? 'danger' : 'course-primary';
+                    cancel.onclick = () => dialog.close();
+                    dialog.onclose = () => dialog.remove();
+                    dialog.oncancel = event => { if (busy) event.preventDefault(); };
+                    confirm.onclick = async () => {
+                        if (busy) return;
+                        busy = confirm.disabled = cancel.disabled = true;
+                        try {
+                            const target = db.from(table);
+                            const request = deleting ? target.delete() : target.update({is_active:!row.is_active});
+                            await request.eq('id',row.id).eq('is_active',row.is_active)
+                                .select('id').single().throwOnError();
+                            dialog.close();
+                            await refresh();
+                            if (!status.textContent) status.textContent = label +
+                                (deleting ? ' deleted.' : row.is_active ? ' deactivated.' : ' activated.');
+                        } catch (err) {
+                            error.textContent = err.code === '23503'
+                                ? 'This ' + kind + ' has ' + dependencies + '. Deactivate it instead.'
+                                : 'Unable to confirm the change. Reopen the course and try again.';
+                        } finally {
+                            busy = confirm.disabled = cancel.disabled = false;
+                        }
+                    };
+                    dialog.showModal();
+                    cancel.focus();
+                }
+            }
+            function renderLesson(parent, lesson, moduleActive) {
                 const page = section(parent, lesson.title || 'Lesson', 'lesson'+lesson.id);
+                if (teacher) visibilityControls(page,'lessons',lesson,course.is_active && moduleActive);
                 line(page,'p',lesson.description);
                 if (teacher) editor(page,'lessons','Edit lesson',{},lesson);
                 line(page,'h4','Materials');
@@ -431,9 +532,10 @@ async function start() {
                     if (!data.length) line(fragment,'p','No modules published yet.');
                     for (const m of data.sort(order)) {
                         const box = section(fragment,m.title || 'Module','module'+m.id);
+                        if (teacher) visibilityControls(box,'modules',m,course.is_active);
                         line(box,'p',m.description);
                         if (teacher) editor(box,'modules','Edit module',{},m);
-                        for (const lesson of m.lessons.sort(order)) renderLesson(box,lesson);
+                        for (const lesson of m.lessons.sort(order)) renderLesson(box,lesson,m.is_active);
                         if (teacher) editor(box,'lessons','Add lesson',{module_id:m.id});
                     }
                     if (teacher) editor(fragment,'modules','Add module',{course_id:course.id});
@@ -624,7 +726,7 @@ async function start() {
                 dialog.setAttribute('aria-labelledby',heading.id);
                 const name = student.user_name || student.email;
                 line(form,'strong',editing ? 'Sign-in email: ' + student.email : name + ' · ' + course);
-                let nameField, contactField, statusField;
+                let nameField, contactField, statusField, accessField;
                 if (editing) {
                     nameField = line(line(form,'label','Full name'),'input','');
                     nameField.required = true;
@@ -635,6 +737,11 @@ async function start() {
                     contactField.maxLength = 254;
                     contactField.value = student.contact_email || '';
                     contactField.placeholder = student.email;
+                    accessField = line(line(form,'label','Portal access'),'select','');
+                    line(accessField,'option','Active').value = 'active';
+                    line(accessField,'option','Inactive').value = 'inactive';
+                    accessField.value = student.portal_enabled ? 'active' : 'inactive';
+                    line(form,'p','Inactive blocks access to all courses. The account, enrollments, submissions and feedback are preserved.');
                     line(form,'p','These details apply across courses. The sign-in email and password will stay the same.');
                 } else if (removing) {
                     line(form,'p','This removes only this enrollment. The account, other courses, submissions and feedback will be kept.');
@@ -669,8 +776,9 @@ async function start() {
                     if (editing) {
                         query = db.from('users').update({
                             user_name:nameField.value.trim(),
+                            portal_enabled:accessField.value === 'active',
                             contact_email:contactField.value.trim() || null
-                        }).eq('id',student.id).eq('user_id',student.user_id);
+                        }).eq('id',student.id).eq('user_id',student.user_id).eq('portal_enabled',student.portal_enabled);
                     } else {
                         const table = db.from('enrollments');
                         query = (removing ? table.delete() : table.update({status:statusField.value}))
@@ -714,6 +822,9 @@ async function start() {
                     const header = line(item,'div','');
                     header.className = 'roster-heading';
                     line(header,'strong',student.user_name || 'Student');
+                    const access = line(header,'span',student.portal_enabled ? 'Portal active' : 'Portal inactive');
+                    access.className = 'enrollment-status';
+                    access.dataset.status = student.portal_enabled ? 'active' : 'inactive';
                     line(header,'button','Edit student').onclick = () => manageStudent(student,null,null,'edit');
                     line(item,'p',student.email);
                     if (student.contact_email) line(item,'p','Contact: '+student.contact_email);
@@ -873,6 +984,7 @@ async function start() {
         passwordSettings(user);
         login.classList.add('hidden');
         area.classList.remove('hidden');
+        if (!teacher) watchAccess(user);
         return true;
     }
     submit.disabled = false;
@@ -895,9 +1007,9 @@ async function start() {
                 await db.auth.signOut({scope:'local'});
                 message.textContent = 'Please use the ' + (teacherPage ? 'student' : 'teacher') + ' portal.';
             } else message.textContent = '';
-        } catch {
+        } catch (error) {
             reset();
-            message.textContent = 'Unable to load your portal. Please try again.';
+            message.textContent = error.message === blockedMessage ? blockedMessage : 'Unable to load your portal. Please try again.';
             await db.auth.signOut({scope:'local'}).catch(() => {});
         } finally {
             byId('pass').value = '';
