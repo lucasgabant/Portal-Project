@@ -41,6 +41,51 @@ async function start() {
     const db = createClient('https://pagiltepjrhnuhjvenzr.supabase.co', 'sb_publishable_N69Noqw6dtGz-aECGdzibQ_LmZrC37a', {
         auth: {persistSession: false, detectSessionInUrl: false}
     });
+    const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
+    if (!teacherPage && invite) {
+        history.replaceState(null,'',location.pathname);
+        login.querySelector('h2').textContent = 'Activate your student account';
+        login.querySelector('.login-header p').textContent = 'Choose a password with at least 10 characters.';
+        byId('email').closest('.input-group').remove();
+        const password = byId('pass');
+        password.minLength = 10;
+        password.autocomplete = 'new-password';
+        const confirm = password.closest('.input-group').cloneNode(true);
+        confirm.querySelector('input').id = 'repeat-password';
+        confirm.querySelector('label').htmlFor = 'repeat-password';
+        confirm.querySelector('label').textContent = 'Confirm password';
+        form.insertBefore(confirm,submit);
+        submit.textContent = 'Activate account';
+        submit.disabled = false;
+        let session;
+        form.onsubmit = async event => {
+            event.preventDefault();
+            if (submit.disabled) return;
+            if (password.value !== byId('repeat-password').value) {
+                message.textContent = 'Passwords do not match.';
+                return;
+            }
+            submit.disabled = true;
+            try {
+                if (!session) {
+                    const verified = await db.auth.verifyOtp({type:'invite',token_hash:invite});
+                    if (verified.error || !verified.data.session) {
+                        message.textContent = 'Invalid or expired link. Contact your instructor.';
+                        return;
+                    }
+                    session = verified.data.session;
+                }
+                const {error} = await db.auth.updateUser({password:password.value});
+                if (error) { message.textContent = error.message; return; }
+                form.reset();
+                await db.auth.signOut({scope:'local'});
+                location.replace(location.pathname+'?activated=1');
+            } catch { message.textContent = 'Connection failed. Please try again.'; }
+            finally { submit.disabled = false; }
+        };
+        return;
+    }
+    if (location.search === '?activated=1') message.textContent = 'Account activated. Sign in with your email and new password.';
     function reset() {
         area.classList.add('hidden');
         login.classList.remove('hidden');
@@ -64,10 +109,17 @@ async function start() {
         let query = db.from('courses').select('id,title,description,is_active').order('id');
         if (teacher) query = query.eq('teacher_id', user.id);
         const {data: courses} = await query.throwOnError();
-        const {data: roster} = teacher && courses.length
-            ? await db.from('enrollments').select('course_id,student_id,status')
-                .in('course_id', courses.map(c => c.id)).throwOnError()
-            : {data: []};
+        let roster = [], students = [];
+        async function loadRoster() {
+            if (!teacher || !courses.length) return;
+            const rows = await db.from('enrollments').select('course_id,student_id,status')
+                .in('course_id', courses.map(c => c.id)).throwOnError();
+            const profiles = await db.from('users').select('id,user_id,user_name,email')
+                .neq('user_id',user.id).order('user_name').throwOnError();
+            roster = rows.data;
+            students = profiles.data.filter(p => roster.some(r => r.student_id === p.user_id));
+        }
+        await loadRoster();
 
         main.replaceChildren();
         const name = profile?.user_name || user.email;
@@ -237,7 +289,7 @@ async function start() {
                     line(task,'h4',teacher ? 'Submissions' : 'My submissions');
                     if (!a.submissions.length) line(task,'p','No submissions yet.');
                     for (const s of a.submissions.sort(order)) {
-                        const item = section(task,(teacher ? 'Student #'+s.student_id+' · ' : '')+date(s.submitted_at || s.created_at),'submission'+s.id);
+                        const item = section(task,(teacher ? (students.find(p => p.id === s.student_id)?.user_name || 'Student #'+s.student_id)+' · ' : '')+date(s.submitted_at || s.created_at),'submission'+s.id);
                         line(item,'p',s.answer_text);
                         attachment(item,'submissions',s.file_path);
                         for (const f of s.feedbacks.sort(order)) {
@@ -294,7 +346,7 @@ async function start() {
             if (teacher) {
                 const rows = roster.filter(row => row.course_id === course.id);
                 line(card, 'strong', (course.is_active ? 'Active' : 'Inactive') + ' · Enrollments: ' + rows.length);
-                for (const row of rows) line(card, 'p', (row.student_id || 'Unassigned') + ' · ' + (row.status || 'Pending'));
+                for (const row of rows) line(card, 'p', (students.find(p=>p.user_id===row.student_id)?.user_name || 'Student') + ' · ' + (row.status || 'Pending'));
             }
             mountCourse(card, course);
         }
@@ -311,10 +363,117 @@ async function start() {
             const cancel = byId('cancel-course');
             const open = line(header, 'button', '+ New Course');
             open.className = 'course-primary';
-            const tabs = [byId('course-tab'), byId('create-tab')];
+            const panel = byId('students-panel');
+            const enrollment = byId('student-form');
+            const options = byId('course-options');
+            const result = byId('student-result');
+            const studentError = byId('student-error');
+            const save = enrollment.querySelector('button');
+            const email = byId('student-email');
+            const fullName = byId('student-name');
+            function drawOptions() {
+                options.replaceChildren();
+                if (!courses.length) line(options,'p','Create a course first using New Course.');
+                for (const c of courses) {
+                    const label = line(options,'label','');
+                    const box = line(label,'input','');
+                    box.type = 'checkbox';
+                    box.value = c.id;
+                    line(label,'span',(c.title || 'Course '+c.id)+(c.is_active ? '' : ' (inactive)'));
+                }
+            }
+            function drawDirectory() {
+                const directory = byId('student-directory');
+                directory.replaceChildren();
+                if (!students.length) line(directory,'p','No students enrolled yet.');
+                for (const student of students) {
+                    const item = line(directory,'article','');
+                    line(item,'strong',student.user_name || 'Student');
+                    line(item,'p',student.email);
+                    const rows = roster.filter(r => r.student_id === student.user_id);
+                    line(item,'p',rows.map(r => (courses.find(c => c.id === r.course_id)?.title || 'Course '+r.course_id)
+                        + ' · ' + r.status).join(' / '));
+                    const add = line(item,'button','Enroll in another course');
+                    add.onclick = () => {
+                        if (save.disabled) return;
+                        enrollment.reset();
+                        email.value = student.email;
+                        fullName.value = student.user_name;
+                        studentError.textContent = '';
+                        email.focus();
+                    };
+                }
+            }
+            function showResult(invite, address) {
+                result.replaceChildren();
+                result.hidden = false;
+                line(result,'strong','Enrollment saved for '+address+'.');
+                if (invite) {
+                    line(result,'p','Share this one-time activation link privately with the student now. No email was sent. Copy it before leaving this page.');
+                    const link = line(result,'input','');
+                    link.readOnly = true;
+                    link.setAttribute('aria-label','Private activation link');
+                    link.value = new URL('portalaluno.html#invite='+encodeURIComponent(invite),location.href).href;
+                    const copy = line(result,'button','Copy invitation link');
+                    copy.className = 'course-primary';
+                    copy.onclick = async () => {
+                        link.select();
+                        try { await navigator.clipboard.writeText(link.value); copy.textContent = 'Copied'; }
+                        catch { copy.textContent = 'Press Ctrl+C to copy'; }
+                    };
+                    const done = line(result,'button','Done');
+                    done.onclick = () => {
+                        result.replaceChildren();
+                        result.hidden = true;
+                        save.disabled = false;
+                    };
+                } else line(result,'p','The existing student can sign in with their current password.');
+                result.focus();
+            }
+            drawOptions();
+            drawDirectory();
+            enrollment.onsubmit = async e => {
+                e.preventDefault();
+                if (save.disabled) return;
+                studentError.textContent = '';
+                const selected = Array.from(options.querySelectorAll(':checked'),el=>Number(el.value));
+                if (!selected.length) {
+                    studentError.textContent = 'Select at least one course.';
+                    return;
+                }
+                const address = email.value.trim().toLowerCase();
+                save.disabled = true;
+                save.textContent = 'Saving…';
+                let saved = false;
+                try {
+                    const {data,error} = await db.functions.invoke('portal-enroll',{
+                        body:{name:fullName.value.trim(),email:address,courses:selected}
+                    });
+                    if (error) {
+                        const details = await error.context?.json?.().catch(()=>null);
+                        studentError.textContent = details?.error || 'Unable to confirm enrollment. Check your connection and try again.';
+                        return;
+                    }
+                    if (!enrollment.isConnected) return;
+                    saved = true;
+                    enrollment.reset();
+                    showResult(data.invite,address);
+                    await loadRoster();
+                    drawDirectory();
+                    cards.replaceChildren();
+                    for (const c of courses) renderCourse(c);
+                } catch {
+                    studentError.textContent = saved ? 'Saved. Sign in again to refresh the roster.' : 'Unable to confirm enrollment. Check the roster before retrying.';
+                } finally {
+                    save.disabled = !!result.querySelector('input');
+                    save.textContent = 'Save enrollment';
+                }
+            };
+            const tabs = [byId('course-tab'), byId('create-tab'), byId('students-tab')];
             function showEditor(editing) {
-                list.hidden = editing;
-                editor.hidden = !editing;
+                panel.hidden = editing !== 2;
+                list.hidden = !!editing;
+                editor.hidden = editing !== true;
                 tabs.forEach((tab, i) => {
                     const current = i === Number(editing);
                     tab.classList.toggle('active', current);
@@ -322,8 +481,9 @@ async function start() {
                     else tab.removeAttribute('aria-current');
                 });
                 window.scrollTo(0,0);
-                if (editing) title.focus();
+                if (editing === true) title.focus();
             }
+            tabs[2].onclick = () => showEditor(2);
             tabs[0].onclick = () => showEditor(false);
             open.onclick = tabs[1].onclick = () => showEditor(true);
             cancel.onclick = () => {
@@ -349,6 +509,8 @@ async function start() {
                         description: byId('course-description').value.trim() || null
                     }).select('id,title,description,is_active').single().throwOnError();
                     if (!courseForm.isConnected) return;
+                    courses.unshift(data);
+                    drawOptions();
                     renderCourse(data, true);
                     courseForm.reset();
                     notice.textContent = 'Course created: ' + data.title;

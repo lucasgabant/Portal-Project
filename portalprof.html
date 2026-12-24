@@ -53,6 +53,9 @@
                 <button class="menu-item" id="create-tab" aria-controls="course-editor">
                     <span aria-hidden="true">＋</span> New Course
                 </button>
+                <button class="menu-item" id="students-tab" aria-controls="students-panel">
+                    <i class="fa-solid fa-user-graduate" aria-hidden="true"></i> Students &amp; Enrollments
+                </button>
             </nav>
             <button id="btn-logout" class="btn-logout">Logout</button>
         </aside>
@@ -74,6 +77,25 @@
                     <button type="button" id="cancel-course">Cancel</button>
                 </div>
             </form>
+        </section>
+        <section id="students-panel" hidden>
+            <h1>Students &amp; Enrollments</h1>
+            <form class="module-card" id="student-form">
+                <h2>Enroll a student</h2>
+                <p>Enter a new student’s details or use an existing student’s email.</p>
+                <label for="student-email">Email</label>
+                <input id="student-email" type="email" maxlength="254" required autocomplete="off">
+                <label for="student-name">Full name (required for new students)</label>
+                <input id="student-name" maxlength="150" autocomplete="off">
+                <fieldset><legend>Courses</legend><div id="course-options"></div></fieldset>
+                <p id="student-error" role="alert"></p>
+                <button class="course-primary" type="submit">Save enrollment</button>
+            </form>
+            <div id="student-result" role="status" tabindex="-1" hidden></div>
+            <section class="module-card" id="class-roster">
+                <h2>My students</h2>
+                <div id="student-directory"></div>
+            </section>
         </section>
     </template>
     <script src="portal.js"></script>
