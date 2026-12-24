@@ -1,4 +1,9 @@
 // Both portal pages load this script after the form.
+// Remove one-time credentials before making any external requests.
+const authLink = new URLSearchParams(location.hash.slice(1));
+if (['invite','access_token','refresh_token','error','error_code','type'].some(key=>authLink.has(key))) {
+    history.replaceState(null,'',location.pathname);
+}
 const byId = id => document.getElementById(id);
 const form = byId('form-login');
 const login = byId('tela-login');
@@ -41,23 +46,49 @@ async function start() {
     const db = createClient('https://pagiltepjrhnuhjvenzr.supabase.co', 'sb_publishable_N69Noqw6dtGz-aECGdzibQ_LmZrC37a', {
         auth: {persistSession: false, detectSessionInUrl: false}
     });
-    const invite = new URLSearchParams(location.hash.slice(1)).get('invite');
-    if (!teacherPage && invite) {
-        history.replaceState(null,'',location.pathname);
-        login.querySelector('h2').textContent = 'Activate your student account';
-        login.querySelector('.login-header p').textContent = 'Choose a password with at least 10 characters.';
+    const back = () => {
+        const link = line(form, 'a', 'Back to sign in');
+        link.href = location.pathname;
+        link.className = 'password-link';
+    };
+    const action = authLink.get('type');
+    const legacy = !teacherPage && authLink.get('invite');
+    const recovery = action === 'recovery';
+    if (authLink.has('error') || authLink.has('error_code')) {
+        message.textContent = 'This link is invalid or expired. Request a new link below.';
+    } else if (legacy || recovery || action === 'invite') {
+        const heading = login.querySelector('h2');
+        const hint = login.querySelector('.login-header p');
+        heading.textContent = recovery ? 'Reset your password' : 'Activate your account';
+        hint.textContent = 'Choose a password with at least 10 characters.';
         byId('email').closest('.input-group').remove();
         const password = byId('pass');
         password.minLength = 10;
         password.autocomplete = 'new-password';
+        password.closest('.input-group').querySelector('label').textContent = 'New password';
         const confirm = password.closest('.input-group').cloneNode(true);
         confirm.querySelector('input').id = 'repeat-password';
         confirm.querySelector('label').htmlFor = 'repeat-password';
         confirm.querySelector('label').textContent = 'Confirm password';
         form.insertBefore(confirm,submit);
-        submit.textContent = 'Activate account';
-        submit.disabled = false;
+        submit.textContent = recovery ? 'Save new password' : 'Activate account';
+        back();
         let session;
+        if (!legacy) {
+            const access_token = authLink.get('access_token');
+            const refresh_token = authLink.get('refresh_token');
+            try {
+                if (!access_token || !refresh_token) throw Error();
+                const verified = await db.auth.setSession({access_token,refresh_token});
+                if (verified.error || !verified.data.session) throw Error();
+                session = verified.data.session;
+                hint.textContent = 'Set a password of at least 10 characters for ' + session.user.email + '.';
+            } catch {
+                message.textContent = 'This link is invalid or expired. Return to sign in to request another link.';
+                return;
+            }
+        }
+        submit.disabled = false;
         form.onsubmit = async event => {
             event.preventDefault();
             if (submit.disabled) return;
@@ -68,7 +99,7 @@ async function start() {
             submit.disabled = true;
             try {
                 if (!session) {
-                    const verified = await db.auth.verifyOtp({type:'invite',token_hash:invite});
+                    const verified = await db.auth.verifyOtp({type:'invite',token_hash:legacy});
                     if (verified.error || !verified.data.session) {
                         message.textContent = 'Invalid or expired link. Contact your instructor.';
                         return;
@@ -78,14 +109,36 @@ async function start() {
                 const {error} = await db.auth.updateUser({password:password.value});
                 if (error) { message.textContent = error.message; return; }
                 form.reset();
-                await db.auth.signOut({scope:'local'});
-                location.replace(location.pathname+'?activated=1');
+                await db.auth.signOut({scope:'global'}).catch(()=>{});
+                location.replace(location.pathname + (recovery ? '?reset=1' : '?activated=1'));
             } catch { message.textContent = 'Connection failed. Please try again.'; }
             finally { submit.disabled = false; }
         };
         return;
     }
     if (location.search === '?activated=1') message.textContent = 'Account activated. Sign in with your email and new password.';
+    if (location.search === '?reset=1') message.textContent = 'Password updated. Sign in with your new password.';
+    const forgot = line(form,'button','Forgot password?');
+    forgot.className = 'password-link';
+    forgot.type = 'button';
+    forgot.onclick = () => {
+        forgot.remove();
+        byId('pass').closest('.input-group').remove();
+        login.querySelector('h2').textContent = 'Reset your password';
+        login.querySelector('.login-header p').textContent = 'Enter your account email to request a reset link.';
+        message.textContent = '';
+        submit.textContent = 'Send reset link';
+        back();
+        byId('email').focus();
+    };
+    async function requestReset() {
+        const redirectTo = 'https://lucasgabant.github.io/Portal-Project/' + (teacherPage ? 'portalprof.html' : 'portalaluno.html');
+        try {
+            const {error} = await db.auth.resetPasswordForEmail(byId('email').value.trim(),{redirectTo});
+            message.textContent = error ? 'Email delivery is unavailable. Try later or contact your instructor.'
+                : 'If your account is eligible, check your inbox and spam folder for a reset link.';
+        } catch { message.textContent = 'Connection failed. Try again.'; }
+    }
     function reset() {
         area.classList.add('hidden');
         login.classList.remove('hidden');
@@ -100,6 +153,69 @@ async function start() {
         try { await db.auth.signOut({scope: 'local'}); }
         finally { location.reload(); }
     };
+    function passwordSettings(user) {
+        const logout = byId('btn-logout');
+        let button = byId('change-password');
+        if (!button) {
+            button = document.createElement('button');
+            button.id = 'change-password';
+            button.type = 'button';
+            button.textContent = 'Change password';
+            logout.before(button);
+        }
+        button.onclick = () => {
+            const dialog = line(area,'dialog','');
+            dialog.className = 'password-settings';
+            const panel = line(dialog,'form','');
+            line(panel,'h2','Change password').id = 'password-heading';
+            dialog.setAttribute('aria-labelledby','password-heading');
+            const fields = ['Current password','New password (10+ characters)','Confirm new password'].map((text,i)=>{
+                const label = line(panel,'label',text);
+                const input = line(label,'input','');
+                input.type = 'password';
+                input.required = true;
+                input.autocomplete = i ? 'new-password' : 'current-password';
+                if (i) input.minLength = 10;
+                return input;
+            });
+            const [current,next,repeat] = fields;
+            const feedback = line(panel,'p','');
+            feedback.setAttribute('role','alert');
+            const save = line(panel,'button','Save password');
+            save.className = 'btn-portal';
+            save.type = 'submit';
+            const cancel = line(panel,'button','Cancel');
+            cancel.className = 'password-link';
+            cancel.type = 'button';
+            cancel.onclick = () => dialog.close();
+            dialog.onclose = () => dialog.remove();
+            dialog.oncancel = event => { if (save.disabled) event.preventDefault(); };
+            panel.onsubmit = async event => {
+                event.preventDefault();
+                if (save.disabled) return;
+                if (next.value !== repeat.value) {
+                    feedback.textContent = 'Passwords do not match.';
+                    return;
+                }
+                save.disabled = cancel.disabled = true;
+                try {
+                    const verified = await db.auth.signInWithPassword({email:user.email,password:current.value});
+                    if (verified.error || verified.data.user?.id !== user.id) {
+                        feedback.textContent = 'Could not verify the current password.';
+                        return;
+                    }
+                    const {error} = await db.auth.updateUser({password:next.value});
+                    if (error) { feedback.textContent = error.message; return; }
+                    panel.reset();
+                    dialog.close();
+                    await db.auth.signOut({scope:'global'}).catch(()=>{});
+                    location.replace(location.pathname+'?reset=1');
+                } catch { feedback.textContent = 'Connection failed. Please try again.'; }
+                finally { save.disabled = cancel.disabled = false; }
+            };
+            dialog.showModal();
+        };
+    }
     async function dashboard(user) {
         const {data: profile} = await db.from('users').select('id,user_name,role')
             .eq('user_id', user.id).maybeSingle().throwOnError();
@@ -404,12 +520,12 @@ async function start() {
                     };
                 }
             }
-            function showResult(invite, address) {
+            function showResult(invite, address, delivery) {
                 result.replaceChildren();
                 result.hidden = false;
                 line(result,'strong','Enrollment saved for '+address+'.');
                 if (invite) {
-                    line(result,'p','Share this one-time activation link privately with the student now. No email was sent. Copy it before leaving this page.');
+                    line(result,'p','Automatic email was unavailable. Copy this one-time activation link now and send it privately to the student.');
                     const link = line(result,'input','');
                     link.readOnly = true;
                     link.setAttribute('aria-label','Private activation link');
@@ -427,6 +543,8 @@ async function start() {
                         result.hidden = true;
                         save.disabled = false;
                     };
+                } else if (delivery === 'email') {
+                    line(result,'p','Invitation submitted by email. The student can use the link to set a password.');
                 } else line(result,'p','The existing student can sign in with their current password.');
                 result.focus();
             }
@@ -457,7 +575,7 @@ async function start() {
                     if (!enrollment.isConnected) return;
                     saved = true;
                     enrollment.reset();
-                    showResult(data.invite,address);
+                    showResult(data.invite,address,data.delivery);
                     await loadRoster();
                     drawDirectory();
                     cards.replaceChildren();
@@ -469,13 +587,13 @@ async function start() {
                     save.textContent = 'Save enrollment';
                 }
             };
-            const tabs = [byId('course-tab'), byId('create-tab'), byId('students-tab')];
+            const tabs = [byId('course-tab'), byId('students-tab')];
             function showEditor(editing) {
                 panel.hidden = editing !== 2;
                 list.hidden = !!editing;
                 editor.hidden = editing !== true;
                 tabs.forEach((tab, i) => {
-                    const current = i === Number(editing);
+                    const current = i === (editing === 2 ? 1 : 0);
                     tab.classList.toggle('active', current);
                     if (current) tab.setAttribute('aria-current','page');
                     else tab.removeAttribute('aria-current');
@@ -483,9 +601,9 @@ async function start() {
                 window.scrollTo(0,0);
                 if (editing === true) title.focus();
             }
-            tabs[2].onclick = () => showEditor(2);
+            tabs[1].onclick = () => showEditor(2);
             tabs[0].onclick = () => showEditor(false);
-            open.onclick = tabs[1].onclick = () => showEditor(true);
+            open.onclick = () => showEditor(true);
             cancel.onclick = () => {
                 courseForm.reset();
                 error.textContent = '';
@@ -529,6 +647,7 @@ async function start() {
             byId('link-modules').onclick = e => { e.preventDefault(); list.scrollIntoView(); };
             byId('link-dashboard').onclick = e => { e.preventDefault(); main.firstChild.scrollIntoView(); };
         }
+        passwordSettings(user);
         login.classList.add('hidden');
         area.classList.remove('hidden');
         return true;
@@ -537,6 +656,11 @@ async function start() {
     form.addEventListener('submit', async () => {
         if (submit.disabled) return;
         submit.disabled = true;
+        if (!byId('pass')) {
+            message.textContent = 'Requesting a reset link…';
+            try { await requestReset(); } finally { submit.disabled = false; }
+            return;
+        }
         message.textContent = 'Signing in…';
         try {
             const {data, error} = await db.auth.signInWithPassword({

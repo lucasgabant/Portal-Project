@@ -380,3 +380,14 @@ body {
 #student-directory article { padding:16px 0; border-bottom:1px solid #dce5ee; }
 #student-directory p { margin:6px 0; }
 #student-directory button { background:none; border:0; color:#145c56; font:inherit; text-decoration:underline; cursor:pointer; }
+
+.password-link { display:block; margin:16px auto 0; text-align:center; color:var(--primary-blue); border:0; background:transparent; font:inherit; cursor:pointer; text-decoration:underline; }
+#form-login [role=alert]:not(:empty) { margin-top:12px; font-size:.94rem; overflow-wrap:anywhere; }
+#tela-login { height:auto; min-height:100vh; padding:20px; }
+
+#change-password { color:white; background:transparent; border:0; padding:12px; cursor:pointer; text-align:left; font:inherit; font-size:.9rem; }
+.password-settings { width:min(420px,94vw); margin:auto; border:0; padding:24px; border-radius:12px; color:var(--primary-blue); }
+.password-settings::backdrop { background:#102d4e90; }
+.password-settings label { display:block; margin:14px 0; }
+.password-settings input { margin-top:6px; padding:10px; width:100%; border:1px solid #98adc2; border-radius:6px; }
+.password-settings [role=alert] { color:#9d2424; margin-bottom:10px; }
