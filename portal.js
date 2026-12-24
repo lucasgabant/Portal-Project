@@ -228,9 +228,9 @@ async function start() {
         let roster = [], students = [];
         async function loadRoster() {
             if (!teacher || !courses.length) return;
-            const rows = await db.from('enrollments').select('course_id,student_id,status')
-                .in('course_id', courses.map(c => c.id)).throwOnError();
-            const profiles = await db.from('users').select('id,user_id,user_name,email')
+            const rows = await db.from('enrollments').select('id,course_id,student_id,status')
+                .in('course_id', courses.map(c => c.id)).order('course_id').throwOnError();
+            const profiles = await db.from('users').select('id,user_id,user_name,email,contact_email')
                 .neq('user_id',user.id).order('user_name').throwOnError();
             roster = rows.data;
             students = profiles.data.filter(p => roster.some(r => r.student_id === p.user_id));
@@ -498,17 +498,129 @@ async function start() {
                     line(label,'span',(c.title || 'Course '+c.id)+(c.is_active ? '' : ' (inactive)'));
                 }
             }
+            const directory = byId('student-directory');
+            const updateNotice = document.createElement('p');
+            updateNotice.setAttribute('role','status');
+            updateNotice.tabIndex = -1;
+            directory.before(updateNotice);
+            const statuses = {active:'Active', pending:'Pending', inactive:'Inactive', completed:'Completed'};
+            function manageStudent(student, row, course, action) {
+                const editing = action === 'edit';
+                const removing = action === 'remove';
+                const dialog = line(area,'dialog','');
+                dialog.className = 'roster-dialog';
+                const form = line(dialog,'form','');
+                const heading = line(form,'h2',editing ? 'Edit student' : removing ? 'Remove from course?' : 'Change enrollment status');
+                heading.id = 'roster-dialog-title';
+                dialog.setAttribute('aria-labelledby',heading.id);
+                const name = student.user_name || student.email;
+                line(form,'strong',editing ? 'Sign-in email: ' + student.email : name + ' · ' + course);
+                let nameField, contactField, statusField;
+                if (editing) {
+                    nameField = line(line(form,'label','Full name'),'input','');
+                    nameField.required = true;
+                    nameField.maxLength = 150;
+                    nameField.value = student.user_name || '';
+                    contactField = line(line(form,'label','Contact email (optional)'),'input','');
+                    contactField.type = 'email';
+                    contactField.maxLength = 254;
+                    contactField.value = student.contact_email || '';
+                    contactField.placeholder = student.email;
+                    line(form,'p','These details apply across courses. The sign-in email and password will stay the same.');
+                } else if (removing) {
+                    line(form,'p','This removes only this enrollment. The account, other courses, submissions and feedback will be kept.');
+                } else {
+                    statusField = line(line(form,'label','Enrollment status'),'select','');
+                    for (const [key,label] of Object.entries(statuses)) line(statusField,'option',label).value = key;
+                    statusField.value = row.status;
+                    statusField.required = true;
+                    line(form,'p','Only active enrollments grant access to published courses.');
+                }
+                const error = line(form,'p','');
+                error.setAttribute('role','alert');
+                const controls = line(form,'div','');
+                controls.className = 'roster-actions';
+                const cancel = line(controls,'button','Cancel');
+                cancel.type = 'button';
+                cancel.onclick = () => dialog.close();
+                const confirm = line(controls,'button',removing ? 'Remove enrollment' : 'Save changes');
+                confirm.type = 'submit';
+                confirm.className = removing ? 'danger' : 'course-primary';
+                dialog.onclose = () => dialog.remove();
+                dialog.oncancel = e => { if (confirm.disabled) e.preventDefault(); };
+                form.onsubmit = async e => {
+                    e.preventDefault();
+                    if (confirm.disabled) return;
+                    if (editing && !nameField.value.trim()) {
+                        error.textContent = 'Enter a full name.';
+                        return;
+                    }
+                    if (statusField && statusField.value === row.status) { dialog.close(); return; }
+                    let query;
+                    if (editing) {
+                        query = db.from('users').update({
+                            user_name:nameField.value.trim(),
+                            contact_email:contactField.value.trim() || null
+                        }).eq('id',student.id).eq('user_id',student.user_id);
+                    } else {
+                        const table = db.from('enrollments');
+                        query = (removing ? table.delete() : table.update({status:statusField.value}))
+                            .eq('id',row.id).eq('course_id',row.course_id).eq('student_id',student.user_id);
+                        query = row.status == null ? query.is('status',null) : query.eq('status',row.status);
+                    }
+                    error.textContent = '';
+                    confirm.disabled = cancel.disabled = true;
+                    try {
+                        await query.select('id').single().throwOnError();
+                    } catch {
+                        error.textContent = 'Could not confirm the change. Refresh the list and check your permissions.';
+                        confirm.disabled = cancel.disabled = false;
+                        return;
+                    }
+                    dialog.close();
+                    updateNotice.textContent = editing ? 'Student profile updated.' : removing
+                        ? name + ' removed from ' + course + '.'
+                        : course + ' · ' + name + ' · ' + statuses[statusField.value];
+                    try {
+                        await refreshStudents();
+                    } catch {
+                        updateNotice.textContent += ' Sign in again to refresh the list.';
+                    }
+                    updateNotice.focus();
+                };
+                dialog.showModal();
+                if (removing) cancel.focus();
+            }
+            async function refreshStudents() {
+                await loadRoster();
+                drawDirectory();
+                cards.replaceChildren();
+                for (const c of courses) renderCourse(c);
+            }
             function drawDirectory() {
-                const directory = byId('student-directory');
                 directory.replaceChildren();
                 if (!students.length) line(directory,'p','No students enrolled yet.');
                 for (const student of students) {
                     const item = line(directory,'article','');
-                    line(item,'strong',student.user_name || 'Student');
+                    const header = line(item,'div','');
+                    header.className = 'roster-heading';
+                    line(header,'strong',student.user_name || 'Student');
+                    line(header,'button','Edit student').onclick = () => manageStudent(student,null,null,'edit');
                     line(item,'p',student.email);
-                    const rows = roster.filter(r => r.student_id === student.user_id);
-                    line(item,'p',rows.map(r => (courses.find(c => c.id === r.course_id)?.title || 'Course '+r.course_id)
-                        + ' · ' + r.status).join(' / '));
+                    if (student.contact_email) line(item,'p','Contact: '+student.contact_email);
+                    for (const row of roster.filter(r => r.student_id === student.user_id)) {
+                        const course = courses.find(c => c.id === row.course_id)?.title || 'Course '+row.course_id;
+                        const entry = line(item,'div','');
+                        entry.className = 'enrollment-row';
+                        line(entry,'span',course);
+                        const badge = line(entry,'span',statuses[row.status] || 'Unknown');
+                        badge.className = 'enrollment-status';
+                        badge.dataset.status = row.status;
+                        line(entry,'button','Change status').onclick = () => manageStudent(student,row,course,'status');
+                        const remove = line(entry,'button','Remove from course');
+                        remove.className = 'remove-course';
+                        remove.onclick = () => manageStudent(student,row,course,'remove');
+                    }
                     const add = line(item,'button','Enroll in another course');
                     add.onclick = () => {
                         if (save.disabled) return;
@@ -576,10 +688,7 @@ async function start() {
                     saved = true;
                     enrollment.reset();
                     showResult(data.invite,address,data.delivery);
-                    await loadRoster();
-                    drawDirectory();
-                    cards.replaceChildren();
-                    for (const c of courses) renderCourse(c);
+                    await refreshStudents();
                 } catch {
                     studentError.textContent = saved ? 'Saved. Sign in again to refresh the roster.' : 'Unable to confirm enrollment. Check the roster before retrying.';
                 } finally {
