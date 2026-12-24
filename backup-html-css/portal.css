@@ -391,3 +391,81 @@ body {
 .password-settings label { display:block; margin:14px 0; }
 .password-settings input { margin-top:6px; padding:10px; width:100%; border:1px solid #98adc2; border-radius:6px; }
 .password-settings [role=alert] { color:#9d2424; margin-bottom:10px; }
+
+/* Appearance switch, available before and after sign-in. */
+.login-card { position:relative; }
+.theme-toggle {
+    display:grid; place-items:center; flex:none; width:42px; height:42px;
+    border-radius:50%; border:1px solid #cddae7; background:#f0f6fc;
+    color:#163d65; cursor:pointer; padding:0;
+}
+.login-card .theme-toggle { position:absolute; top:12px; right:12px; }
+.sidebar-brand .theme-toggle {
+    margin-left:auto; color:#fff; background:#ffffff12; border-color:#ffffff50;
+}
+.theme-toggle:hover { background:#baf9ef; color:#0d3f42; }
+.theme-toggle:focus-visible { outline:3px solid #16867c; outline-offset:3px; }
+.sidebar .theme-toggle:focus-visible, [data-theme=dark] .theme-toggle:focus-visible { outline-color:var(--accent-teal); }
+.theme-toggle .sun, [data-theme=dark] .theme-toggle .moon { display:none; }
+[data-theme=dark] .theme-toggle .sun { display:inline; }
+.sidebar { overflow-y:auto; }
+.sidebar .menu-item:not(.active) { color:#f0f6ff; }
+.sidebar .btn-logout { color:#fff; }
+.sidebar-footer { display:grid; justify-items:start; }
+.sidebar-footer .btn-logout { padding:12px; }
+[data-theme=dark] {
+    color-scheme:dark;
+    --night:#0c1522;
+    --panel:#162537;
+    --raised:#203449;
+    --ink:#e7effa;
+    --muted:#bdcce0;
+    --line:#3b536b;
+    --mint:#76ebda;
+    --error:#ffafa7;
+}
+[data-theme=dark] body, [data-theme=dark] .app-container,
+[data-theme=dark] .login-container { background:var(--night); color:var(--ink); }
+[data-theme=dark] .sidebar { background:#102742; }
+[data-theme=dark] .login-card, [data-theme=dark] .module-card,
+[data-theme=dark] .password-settings {
+    background:var(--panel); color:var(--ink); border:1px solid var(--line);
+}
+[data-theme=dark] .login-logo { background:white; border-radius:50%; }
+[data-theme=dark] .theme-toggle { color:#ffda81; border-color:var(--line); background:var(--raised); }
+[data-theme=dark] .theme-toggle:hover { background:#38516b; }
+[data-theme=dark] .main-content h1, [data-theme=dark] .main-content h2,
+[data-theme=dark] #course-form label, [data-theme=dark] #student-form :is(label,legend),
+[data-theme=dark] #students-panel h2, [data-theme=dark] #class-roster h2,
+[data-theme=dark] .learning { color:var(--ink); }
+[data-theme=dark] .module-card > p, [data-theme=dark] .login-header p { color:var(--muted); }
+[data-theme=dark] .password-link, [data-theme=dark] #student-directory button,
+[data-theme=dark] .learning summary, [data-theme=dark] #course-list > [role=status]:not(:empty) { color:var(--mint); }
+[data-theme=dark] .learning details, [data-theme=dark] #cancel-course {
+    color:var(--ink); background:var(--raised); border-color:#4ec8b9;
+}
+[data-theme=dark] .learning details details { background:var(--panel); }
+[data-theme=dark] #student-directory article { border-color:var(--line); }
+[data-theme=dark] #course-options label:has(:checked), [data-theme=dark] #student-result {
+    background:#123e43; color:var(--mint);
+}
+[data-theme=dark] .instructor .course-primary, [data-theme=dark] .learning :is(button,a) {
+    color:#072834; background:var(--accent-teal); font-weight:600;
+}
+[data-theme=dark] :is(#course-form,#student-form,#student-result,.login-card,.learning,.password-settings)
+:is(input:not([type=checkbox]),textarea,select) {
+    background:var(--night); color:var(--ink); border-color:#668099;
+}
+[data-theme=dark] ::placeholder { color:#9fb3c9; }
+[data-theme=dark] :is(input,textarea,button,a,summary):focus-visible { outline:2px solid var(--accent-teal); outline-offset:2px; }
+[data-theme=dark] #student-form #student-error, [data-theme=dark] #course-form [role=alert],
+[data-theme=dark] .password-settings [role=alert], [data-theme=dark] .learning [role=alert] { color:var(--error); }
+@media(max-width:760px) {
+    .app-container { flex-direction:column; }
+    .app-container .sidebar { position:static; width:100%; height:auto; padding:16px; }
+    .app-container .main-content { width:100%; margin:0; padding:16px; overflow-wrap:anywhere; }
+    .sidebar-brand { margin-bottom:12px; }
+    .sidebar-footer { display:flex; flex-wrap:wrap; }
+    .login-card { padding:40px 24px 24px; }
+    .login-logo { max-width:calc(100% - 60px); object-fit:contain; }
+}
