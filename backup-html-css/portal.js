@@ -770,6 +770,66 @@ async function start() {
             updateNotice.tabIndex = -1;
             directory.before(updateNotice);
             const statuses = {active:'Active', pending:'Pending', inactive:'Inactive', completed:'Completed'};
+            async function viewProgress(student, row, course) {
+                const dialog = line(area,'dialog','');
+                dialog.className = 'roster-dialog';
+                dialog.setAttribute('aria-label','Course progress');
+                const form = line(dialog,'form','');
+                form.method = 'dialog';
+                const top = line(form,'div','');
+                top.className = 'roster-actions';
+                line(top,'h2','Course progress');
+                line(top,'button','Close');
+                line(form,'strong',(student.user_name || student.email) + ' · ' + course);
+                if (row.status !== 'active' || !courses.find(c => c.id === row.course_id)?.is_active)
+                    line(form,'p','This enrollment or course is inactive. Progress is excluded from the student dashboard.');
+                const summary = line(form,'div','Loading progress…');
+                summary.setAttribute('role','status');
+                dialog.onclose = () => dialog.remove();
+                dialog.showModal();
+                try {
+                    const {data} = await db.rpc('instructor_progress',{
+                        p_course:row.course_id, p_student:student.user_id
+                    }).throwOnError();
+                    if (!dialog.open) return;
+                    if (!data.length) {
+                        summary.textContent = 'No active lessons available.';
+                        return;
+                    }
+                    const done = data.filter(l => l.completed).length;
+                    const tasks = data.flatMap(l => l.assignments);
+                    const sent = tasks.filter(a => a.submitted).length;
+                    const pct = Math.floor(100 * done / data.length);
+                    summary.replaceChildren();
+                    line(summary,'strong',pct + '% Completed · ' + done + '/' + data.length + ' lessons');
+                    const bar = line(summary,'div','');
+                    bar.className = 'progress-bar-bg';
+                    line(bar,'div','').className = 'progress-bar-fill';
+                    bar.firstChild.style.width = pct + '%';
+                    line(summary,'p','Assignments · ' + sent + ' submitted · ' + (tasks.length - sent) + ' pending');
+                    let lastModule;
+                    for (const lesson of data) {
+                        if (lastModule !== lesson.module_name) {
+                            line(form,'h3',lesson.module_name || 'Module');
+                            lastModule = lesson.module_name;
+                        }
+                        const block = line(form,'div','');
+                        const title = line(block,'div','');
+                        title.className = 'enrollment-row';
+                        line(title,'span',lesson.lesson_name || 'Lesson');
+                        const badge = line(title,'span',lesson.completed ? 'Completed' : 'Pending');
+                        badge.className = 'enrollment-status';
+                        badge.dataset.status = lesson.completed ? 'active' : 'pending';
+                        if (!lesson.assignments.length)
+                            line(block,'p',lesson.completed ? 'Marked as completed by the student.' : 'No assignments. Waiting for the student to mark this lesson as completed.');
+                        for (const task of lesson.assignments)
+                            line(block,'p',(task.submitted ? 'Submitted' : 'Pending') + ' · ' + (task.title || 'Assignment'));
+                    }
+                } catch {
+                    summary.textContent = 'Unable to load progress. Close and reopen to retry.';
+                }
+            }
+
             function manageStudent(student, row, course, action) {
                 const editing = action === 'edit';
                 const removing = action === 'remove';
@@ -902,6 +962,7 @@ async function start() {
                         const badge = line(entry,'span',statuses[row.status] || 'Unknown');
                         badge.className = 'enrollment-status';
                         badge.dataset.status = row.status;
+                        line(entry,'button','View progress').onclick = () => viewProgress(student,row,course);
                         line(entry,'button','Change status').onclick = () => manageStudent(student,row,course,'status');
                         const remove = line(entry,'button','Remove from course');
                         remove.className = 'remove-course';
