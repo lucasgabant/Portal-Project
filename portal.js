@@ -269,9 +269,13 @@ async function start() {
         }
         await loadRoster();
 
-        main.replaceChildren();
+        const overview = teacher ? null : byId('aba-dashboard');
         const name = profile?.user_name || user.email;
-        if (!teacher) line(main, 'h1', 'Welcome, ' + name);
+        if (teacher) main.replaceChildren();
+        else {
+            overview.querySelector('h1').textContent = 'Welcome back, ' + name;
+            main.replaceChildren(overview);
+        }
         const list = document.createElement('section');
         main.append(list);
         list.id = 'course-list';
@@ -977,9 +981,25 @@ async function start() {
         } else {
             byId('user-name').textContent = name;
             byId('user-avatar').textContent = name[0].toUpperCase();
-            byId('link-modules').textContent = 'My courses';
-            byId('link-modules').onclick = e => { e.preventDefault(); list.scrollIntoView(); };
-            byId('link-dashboard').onclick = e => { e.preventDefault(); main.firstChild.scrollIntoView(); };
+            const views = [[byId('link-dashboard'), overview], [byId('link-modules'), list]];
+            function showView(selected) {
+                for (const [link, panel] of views) {
+                    const current = panel === selected;
+                    panel.classList.toggle('hidden', !current);
+                    link.classList.toggle('active', current);
+                    if (current) link.setAttribute('aria-current', 'page');
+                    else link.removeAttribute('aria-current');
+                }
+                main.scrollTop = 0;
+            }
+            for (const [link, panel] of views) {
+                link.setAttribute('aria-controls', panel.id);
+                link.onclick = event => {
+                    event.preventDefault();
+                    showView(panel);
+                };
+            }
+            showView(overview);
         }
         passwordSettings(user);
         login.classList.add('hidden');
