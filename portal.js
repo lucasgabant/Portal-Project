@@ -499,7 +499,30 @@ async function start() {
                     if (teacher) editor(item,'materials','Edit material',{},m);
                 }
                 if (teacher) editor(page,'materials','Add material',{lesson_id:lesson.id});
-                line(page,'h4','Activities');
+                if (!teacher && !lesson.activities.length) {
+                    let done = lesson.lesson_completions.length > 0;
+                    const toggle = line(page,'button','');
+                    const note = line(page,'p','');
+                    note.setAttribute('role','status');
+                    function paint() {
+                        toggle.textContent = done ? 'Undo completion' : 'Mark as completed';
+                        note.textContent = done ? '✓ Completed' : '';
+                    }
+                    paint();
+                    toggle.onclick = async () => {
+                        toggle.disabled = true;
+                        try {
+                            const table = db.from('lesson_completions');
+                            const query = done ? table.delete().eq('lesson_id',lesson.id).eq('student_id',user.id)
+                                : table.insert({lesson_id:lesson.id});
+                            await query.select('lesson_id').single().throwOnError();
+                            done = !done;
+                            paint();
+                        } catch {
+                            note.textContent = 'Unable to confirm completion. Reopen Modules & classes and try again.';
+                        } finally { toggle.disabled = false; }
+                    };
+                } else line(page,'h4','Activities');
                 for (const a of lesson.activities.sort(order)) {
                     const task = section(page,a.title || 'Activity','task'+a.id);
                     line(task,'p',a.description);
@@ -513,7 +536,11 @@ async function start() {
                     if (!a.submissions.length) line(task,'p','No submissions yet.');
                     for (const s of a.submissions.sort(order)) {
                         const item = section(task,(teacher ? (students.find(p => p.id === s.student_id)?.user_name || 'Student #'+s.student_id)+' · ' : '')+date(s.submitted_at || s.created_at),'submission'+s.id);
-                        line(item,'p',s.answer_text);
+                        if (s.answer_text) {
+                            const answer = line(item,'p',s.answer_text);
+                            answer.className = 'student-answer';
+                            answer.style.whiteSpace = 'pre-wrap';
+                        }
                         attachment(item,'submissions',s.file_path);
                         for (const f of s.feedbacks.sort(order)) {
                             line(item,'strong','Feedback'+(f.grade == null ? '' : ' · Grade '+f.grade));
@@ -531,7 +558,7 @@ async function start() {
                 status.textContent = 'Loading…';
                 try {
                     const {data} = await db.from('modules')
-                        .select('*,lessons(*,materials(*),activities(*,submissions(*,feedbacks(*))))')
+                        .select('*,lessons(*,' + (teacher ? '' : 'lesson_completions(lesson_id),') + 'materials(*),activities(*,submissions(*,feedbacks(*))))')
                         .eq('course_id',course.id).throwOnError();
                     const expanded = new Set([...body.querySelectorAll('details[open]')].map(el => el.dataset.key));
                     const fragment = document.createDocumentFragment();
@@ -548,9 +575,31 @@ async function start() {
                     body.replaceChildren(fragment);
                     for (const el of body.querySelectorAll('details')) el.open = expanded.has(el.dataset.key);
                     status.textContent = '';
+                    if (teacher && reviewing) {
+                        const replies = body.querySelectorAll('details[data-key^="submission"]');
+                        for (const reply of replies) {
+                            for (let node = reply; node && node !== root; node = node.parentElement)
+                                if (node.tagName === 'DETAILS') node.open = true;
+                        }
+                        status.textContent = replies.length ? 'Submissions: ' + replies.length : 'No submissions yet.';
+                        replies[0]?.scrollIntoView({block:'center'});
+                    }
                 } catch {
                     status.textContent = 'Unable to refresh. Close and reopen Modules & classes to retry.';
                 }
+            }
+            let reviewing = false;
+            if (teacher) {
+                const review = line(card,'button','View submissions');
+                review.type = 'button';
+                card.querySelector('.course-tools').append(review);
+                review.onclick = async () => {
+                    if (busy) return;
+                    reviewing = busy = review.disabled = true;
+                    root.open = true;
+                    try { await refresh(); }
+                    finally { reviewing = busy = review.disabled = false; }
+                };
             }
             root.ontoggle = () => {
                 if (root.open && !busy) {
@@ -743,10 +792,16 @@ async function start() {
                     contactField.maxLength = 254;
                     contactField.value = student.contact_email || '';
                     contactField.placeholder = student.email;
-                    levelField = line(line(form,'label','TOEFL ITP level'),'input','');
-                    levelField.maxLength = 50;
-                    levelField.placeholder = 'Not assessed';
-                    levelField.value = student.toefl_itp_level || '';
+                    levelField = line(line(form,'label','TOEFL ITP level'),'select','');
+                    const levels = ['Not assessed','A1 Basic','A1 Elementar','B1 Intermediate','B2 Post intermediate','C1 Advanced','C2 Proficient'];
+                    for (const label of levels) line(levelField,'option',label).value = label === 'Not assessed' ? '' : label;
+                    const saved = student.toefl_itp_level;
+                    if (saved && !levels.includes(saved)) {
+                        const legacy = line(levelField,'option',saved + ' (previous value)');
+                        legacy.value = saved;
+                        legacy.disabled = true;
+                    }
+                    levelField.value = saved === 'Not assessed' ? '' : saved || '';
                     accessField = line(line(form,'label','Portal access'),'select','');
                     line(accessField,'option','Active').value = 'active';
                     line(accessField,'option','Inactive').value = 'inactive';
@@ -1005,8 +1060,8 @@ async function start() {
                     fill.style.width = percent + '%';
                     progress.textContent = lessons_total
                         ? percent + '% Completed · ' + lessons_done + '/' + lessons_total + ' lessons'
-                        : 'No lessons with assignments yet';
-                    progress.title = 'Complete all assignments in a lesson to finish it. Only lessons with assignments count.';
+                        : 'No lessons yet';
+                    progress.title = 'Submit all assignments or mark lessons without assignments as completed.';
                     assignments.textContent = tasks_done + '/' + tasks_total + ' assignments';
                     level.textContent = level_label || 'Not assessed';
                 } catch {
