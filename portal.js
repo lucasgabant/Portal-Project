@@ -141,7 +141,7 @@ async function start() {
     }
     const blockedMessage = 'Your portal access is inactive. Contact your instructor.';
     let stopWatching = () => {};
-    function watchAccess(user) {
+    function watchAccess(user, refreshMetrics) {
         stopWatching();
         let stopped = false, checking = false;
         async function verify() {
@@ -150,7 +150,8 @@ async function start() {
             try {
                 const {data, error} = await db.from('users').select('portal_enabled')
                     .eq('user_id',user.id).maybeSingle();
-                if (stopped || error || data?.portal_enabled) return;
+                if (stopped || error) return;
+                if (data?.portal_enabled) return refreshMetrics();
                 reset();
                 message.textContent = blockedMessage;
                 await db.auth.signOut({scope:'local'});
@@ -168,6 +169,7 @@ async function start() {
             window.removeEventListener('focus',verify);
         };
     }
+    const dashboardTemplate = byId("aba-dashboard")?.cloneNode(true);
     function reset() {
         stopWatching();
         area.querySelectorAll('dialog').forEach(dialog => dialog.remove());
@@ -262,14 +264,14 @@ async function start() {
             if (!teacher || !courses.length) return;
             const rows = await db.from('enrollments').select('id,course_id,student_id,status')
                 .in('course_id', courses.map(c => c.id)).order('course_id').throwOnError();
-            const profiles = await db.from('users').select('id,user_id,user_name,email,contact_email,portal_enabled')
+            const profiles = await db.from('users').select('id,user_id,user_name,email,contact_email,portal_enabled,toefl_itp_level')
                 .neq('user_id',user.id).order('user_name').throwOnError();
             roster = rows.data;
             students = profiles.data.filter(p => roster.some(r => r.student_id === p.user_id));
         }
         await loadRoster();
 
-        const overview = teacher ? null : byId('aba-dashboard');
+        const overview = teacher ? null : dashboardTemplate.cloneNode(true);
         const name = profile?.user_name || user.email;
         if (teacher) main.replaceChildren();
         else {
@@ -730,7 +732,7 @@ async function start() {
                 dialog.setAttribute('aria-labelledby',heading.id);
                 const name = student.user_name || student.email;
                 line(form,'strong',editing ? 'Sign-in email: ' + student.email : name + ' · ' + course);
-                let nameField, contactField, statusField, accessField;
+                let nameField, contactField, statusField, accessField, levelField;
                 if (editing) {
                     nameField = line(line(form,'label','Full name'),'input','');
                     nameField.required = true;
@@ -741,6 +743,10 @@ async function start() {
                     contactField.maxLength = 254;
                     contactField.value = student.contact_email || '';
                     contactField.placeholder = student.email;
+                    levelField = line(line(form,'label','TOEFL ITP level'),'input','');
+                    levelField.maxLength = 50;
+                    levelField.placeholder = 'Not assessed';
+                    levelField.value = student.toefl_itp_level || '';
                     accessField = line(line(form,'label','Portal access'),'select','');
                     line(accessField,'option','Active').value = 'active';
                     line(accessField,'option','Inactive').value = 'inactive';
@@ -780,6 +786,7 @@ async function start() {
                     if (editing) {
                         query = db.from('users').update({
                             user_name:nameField.value.trim(),
+                            toefl_itp_level:levelField.value.trim() || null,
                             portal_enabled:accessField.value === 'active',
                             contact_email:contactField.value.trim() || null
                         }).eq('id',student.id).eq('user_id',student.user_id).eq('portal_enabled',student.portal_enabled);
@@ -982,6 +989,32 @@ async function start() {
             byId('user-name').textContent = name;
             byId('user-avatar').textContent = name[0].toUpperCase();
             const views = [[byId('link-dashboard'), overview], [byId('link-modules'), list]];
+            let request = 0;
+            async function refreshMetrics() {
+                if (!overview.isConnected || overview.classList.contains('hidden')) return;
+                const current = ++request;
+                const progress = overview.querySelector('.metric-card small');
+                const [assignments, level] = overview.querySelectorAll('.metric-card span');
+                const fill = overview.querySelector('.progress-bar-fill');
+                try {
+                    const {data, error} = await db.rpc('student_dashboard').single();
+                    if (current !== request || !overview.isConnected) return;
+                    if (error || !data) throw error;
+                    const {lessons_done, lessons_total, tasks_done, tasks_total, level_label} = data;
+                    const percent = lessons_total ? Math.floor(100 * lessons_done / lessons_total) : 0;
+                    fill.style.width = percent + '%';
+                    progress.textContent = lessons_total
+                        ? percent + '% Completed · ' + lessons_done + '/' + lessons_total + ' lessons'
+                        : 'No lessons with assignments yet';
+                    progress.title = 'Complete all assignments in a lesson to finish it. Only lessons with assignments count.';
+                    assignments.textContent = tasks_done + '/' + tasks_total + ' assignments';
+                    level.textContent = level_label || 'Not assessed';
+                } catch {
+                    if (current !== request) return;
+                    fill.style.width = '0%';
+                    progress.textContent = assignments.textContent = level.textContent = 'Temporarily unavailable';
+                }
+            }
             function showView(selected) {
                 for (const [link, panel] of views) {
                     const current = panel === selected;
@@ -991,6 +1024,7 @@ async function start() {
                     else link.removeAttribute('aria-current');
                 }
                 main.scrollTop = 0;
+                if (selected === overview) refreshMetrics();
             }
             for (const [link, panel] of views) {
                 link.setAttribute('aria-controls', panel.id);
@@ -999,12 +1033,13 @@ async function start() {
                     showView(panel);
                 };
             }
+            watchAccess(user, refreshMetrics);
             showView(overview);
         }
         passwordSettings(user);
         login.classList.add('hidden');
         area.classList.remove('hidden');
-        if (!teacher) watchAccess(user);
+
         return true;
     }
     submit.disabled = false;
